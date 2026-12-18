@@ -1,0 +1,76 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      # Without these two flags the hooks look only at a commit or a merge in progress, so CI would check nothing.
+      - id: check-added-large-files
+        args: [--maxkb=2048, --enforce-all]
+      - id: check-merge-conflict
+        args: [--assume-in-merge]
+      - id: debug-statements
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.16.5
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v2.3.1
+    hooks:
+      - id: mypy
+        args:
+          - --config-file=pyproject.toml
+          - keyrotator
+          - .claude/hooks/planner-guard.py
+        pass_filenames: false
+
+  # The workflow linter, shellcheck over every `run:` block included. `language: golang` and pre-commit
+  # downloads a Go toolchain itself, so no machine needs Go installed.
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+
+  # pyproject.toml and uv.lock agree at commit time instead of at `uv sync --frozen` in CI.
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: 0.9.9
+    hooks:
+      - id: uv-lock
+
+  - repo: https://github.com/commitizen-tools/commitizen
+    rev: v4.18.0
+    hooks:
+      - id: commitizen
+        stages: [commit-msg]
+
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: [--baseline, .secrets.baseline]
+        exclude: ^uv\.lock$
+
+  - repo: local
+    hooks:
+      - id: git-secrets
+        name: git-secrets
+        entry: /opt/homebrew/bin/git-secrets --pre_commit_hook
+        language: system
+        pass_filenames: false
+        stages: [pre-commit]
+
+      # The workflow security audit, offline and with no GitHub token: zizmor.yml carries the pinning policy
+      # and the triggers this repository has decided on, each with its reason.
+      - id: zizmor
+        name: zizmor
+        entry: uv run zizmor --offline --min-severity high --config zizmor.yml
+        language: system
+        files: ^\.github/workflows/
+        pass_filenames: true
+        stages: [pre-commit]

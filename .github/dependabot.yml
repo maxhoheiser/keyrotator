@@ -1,0 +1,38 @@
+# Dependency updates for the two ecosystems of this package, weekly, as in res-microservices.
+#
+# `cooldown` is the two-week rule: a release is not considered until fourteen days after it was published, so a
+# pull request proposes the newest version that is already old enough. It covers version updates only: a security
+# update is opened at once, so a fix is not held back.
+#
+# `uv` takes the place of the `npm` entry in res-microservices, the Python packages being the only dependencies here.
+# A security update takes the prefix of its ecosystem, and `Chore` is not in `bump_pattern`, so merging one cuts no
+# release by itself.
+version: 2
+
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: "Chore"
+    groups:
+      dev-tools:
+        dependency-type: development
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: "CI"
+    groups:
+      actions:
+        patterns:
+          - "*"

@@ -1,0 +1,12 @@
+#!/bin/bash
+# Fresh worktrees have no .venv. Blocks the agent launch until the install is done;
+# status lines are shown in the pane's setup UI. Never copies a value file (.env*) or the
+# ledger: the gate runs credential-free, against fakes and generated values.
+status() {
+  if [ "${DMUX_PROGRESS:-0}" = "1" ]; then echo "${DMUX_STATUS_PREFIX:-DMUX_STATUS:} $*"; else echo "[Hook] $*"; fi
+}
+cd "${DMUX_WORKTREE_PATH:-.}" || exit 1
+[ -f pyproject.toml ] || { status "No pyproject.toml, nothing to install"; exit 0; }
+status "Installing dependencies with uv"
+uv sync --frozen --group dev || { status "uv sync failed"; exit 1; }
+status "Worktree ready"

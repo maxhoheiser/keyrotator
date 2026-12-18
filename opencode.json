@@ -1,0 +1,57 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "implementer",
+  "permission": {
+    "read": "allow"
+  },
+  "tools": {
+    "context7": true,
+    "github": true,
+    "gh_grep": true,
+    "appwrite-docs": false,
+    "appwrite-python_sdk": false,
+    "aws-documentation": false,
+    "aws-knowledge": false,
+    "browser-tools": false,
+    "composio": false,
+    "filesystem": false,
+    "git-ingest": false,
+    "magic": false,
+    "mcp-compass": false,
+    "mcp-omnisearch": false,
+    "memory": false,
+    "neondb-res-main": false,
+    "notion-max": false,
+    "notion-res": false,
+    "outline": false,
+    "playwright": false,
+    "postman": false,
+    "sequential-thinking-tools": false,
+    "slack-res": false,
+    "telegram": false,
+    "whatsapp": false,
+    "workspace-mcp": false
+  },
+  "references": {
+    "res-microservices": {
+      "path": "../../RES/hausmeister",
+      "description": "The automation platform whose scripts/key_tool.py and scripts/rotate_keys.py this package replaces, and the owner's reference for the harness, the review agents and how a repository is worked on. Read-only."
+    },
+    "post-dualezustellung-sdk": {
+      "path": "../../RES/post-dualezustellung-sdk",
+      "description": "The SDK whose harness this repository's is copied from, and one of the five repositories that copy the key tool. Read-only."
+    },
+    "leikom-sdk": {
+      "path": "../../RES/leikom-sdk",
+      "description": "A repository that copies the key tool today. Read-only."
+    },
+    "leikom-rpa": {
+      "path": "../../RES/leikom-rpa",
+      "description": "A repository that copies the key tool today. Read-only."
+    },
+    "idwell-sdk": {
+      "path": "../../RES/idwell-sdk",
+      "description": "A repository that copies the key tool today. Read-only."
+    }
+  }
+}

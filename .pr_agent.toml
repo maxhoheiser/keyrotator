@@ -1,0 +1,127 @@
+# PR Agent configuration for keyrotator
+# https://docs.pr-agent.ai
+#
+# PR Agent writes the description, once, when a pull request is ready; /describe and /improve answer a member's
+# comment. The review is not its job: /review and /review-complex run the review on request
+# (.github/workflows/review.yml), so this file has no reviewer table.
+
+[config]
+# The models of res-microservices' .pr_agent.toml, through OpenRouter (openrouter/<provider>/<model-id>): Haiku 5.5
+# costs about what GLM 5.3 did and has a million tokens of context; Sonnet 5.5 only answers a request Haiku failed.
+model = "openrouter/anthropic/claude-haiku-5.5"
+fallback_models = ["openrouter/anthropic/claude-sonnet-5.5"]
+# Haiku 5.5 rejects any temperature but the default, and PR Agent does not drop it for Haiku on its own. This list
+# replaces PR Agent's built-in one.
+no_temperature_models = ["anthropic/claude-haiku-5.5"]
+# Neither PR Agent's token table nor LiteLLM's knows the OpenRouter id, so this is the window every budget is
+# computed from: the model's real context.
+custom_model_max_tokens = 1000000
+# PR Agent's clamp below that window; its default 32000 leaves files out of a large description.
+max_model_tokens = 400000
+verbosity_level = 1
+output_relevant_configurations = true
+ai_timeout = 300
+
+[pr_description]
+publish_labels = true
+generate_ai_title = true
+enable_pr_diagram = true
+add_original_user_description = true
+enable_semantic_files_types = true
+final_update_message = true
+collapsible_file_list = "adaptive"
+enable_large_pr_handling = true
+extra_instructions = """\
+TITLE: When generating the PR title, always prefix it with a category followed by a colon and space.
+Choose the most appropriate prefix from:
+  * Feature: — new functionality, user-facing additions, or new capabilities
+  * Fix: — bug fixes or corrections to existing behavior
+  * Refactor: — pure code restructuring without functional changes
+  * Test: — adding, updating, or fixing tests
+  * Docs: — documentation, README, or comment changes
+  * CI: — CI/CD pipeline, GitHub Actions, or build configuration changes
+  * Chore: — dependency updates, tooling, or maintenance tasks
+  * Perf: — performance improvements or optimizations
+  * Security: — security-related fixes or hardening
+Example titles: "Feature: add the check command", "Fix: keep the mode of a value file on write", "Refactor: read the ledger in one module"
+If the PR spans multiple categories, pick the dominant one.
+The whole title stays within 72 characters. Never put an sp-<n> tag or a MAX-<n> key into the title: the Linear issue is the first line of the author's description.
+
+DESCRIPTION BODY: Generate the PR description using this exact structure. Fill the What and Changes sections based on the code diff. Leave Milestone & Change, Why, and Testing as HTML comments for the author to complete.
+Never write a Closes or Part of line: it is the first line of the author's description and stays there.
+
+## Milestone & Change
+
+- **Milestone:** <!-- e.g. M0 · Core (the board in Linear's planning document) -->
+- **Change:** <!-- openspec/changes/<id> or — -->
+
+## Why
+
+<!-- What problem does this PR solve? Why is this change needed? -->
+
+## What
+
+[2-3 sentence high-level summary of the PR purpose and approach]
+
+## Changes
+
+[Concise bullet list of key file changes and their purposes. Group related files.]
+
+## Testing
+
+- [ ] Tests added/updated
+- [ ] `make lint` / `uv run pytest tests/unit -q` green
+- [ ] `make specs` clean
+- [ ] `uv run pre-commit run --all-files` clean
+- [ ] Tests use fakes and generated values only (no real value file, ledger, keychain or store)
+
+After the Testing section, append the standard Changes Walkthrough (file-by-file summary) at the very bottom.
+
+Do not add a PR Type section. Do not include any generated-by attribution text.
+"""
+
+[pr_code_suggestions]
+num_code_suggestions_per_chunk = 4
+suggestions_score_threshold = 6
+commitable_code_suggestions = false
+dual_publishing_score_threshold = 8
+focus_only_on_problems = false
+persistent_comment = true
+demand_code_suggestions_self_review = true
+approve_pr_on_self_review = false
+code_suggestions_self_review_text = "I have reviewed the code suggestions and addressed or declined each one."
+extra_instructions = """\
+- Suggest type hints where missing to ensure mypy strict compliance.
+- Flag any key, token or password value that could reach output, a log line, an exception message, a repr or a command line (pass a value on stdin or in a file, never as an argument).
+- Flag a repository-specific name, store or key hard-coded in the package: a repository describes its own keys in its configuration.
+- Suggest naming only the key, the store and the step in a message, never a value.
+- Suggest reusing the package's one path to a store or a provider instead of re-implementing a call in another module.
+"""
+
+[custom_labels]
+[custom_labels.feature]
+description = "Use when the PR adds new functionality, user-facing features, or new capabilities"
+
+[custom_labels.fix]
+description = "Use when the PR fixes a bug or corrects existing behavior"
+
+[custom_labels.refactor]
+description = "Use when the PR is a pure code restructuring without functional changes"
+
+[custom_labels.test]
+description = "Use when the PR primarily adds, updates, or fixes tests (unit, integration, or e2e)"
+
+[custom_labels.docs]
+description = "Use when the PR primarily updates documentation, README, or comments"
+
+[custom_labels.ci]
+description = "Use when the PR changes CI/CD pipelines, GitHub Actions, or deployment configuration"
+
+[custom_labels.chore]
+description = "Use when the PR updates dependencies, tooling, or performs maintenance tasks"
+
+[custom_labels.perf]
+description = "Use when the PR improves performance or optimizations"
+
+[custom_labels.security]
+description = "Use when the PR addresses security-related fixes or hardening"

@@ -1,0 +1,42 @@
+# secrets — never commit: every value file (.env, .env.test, .env.github.<store> and their .before-align copies),
+# the ledger of the keys and a local configuration of the tool. The templates live in env.examples/, which no
+# pattern here matches.
+.env*
+!/env.examples/
+.env.keys.json
+keyrotator.local.toml
+*.pem
+*.key
+*.p12
+*.pfx
+
+# python / build artifacts
+__pycache__/
+*.pyc
+.venv/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# coverage
+.coverage
+.coverage.*
+coverage.lcov
+htmlcov/
+
+# os
+.DS_Store
+
+# opencode
+.opencode/memory/*
+.pr-review/
+.claude/settings.local.json
+
+# dmux local state + worktrees; examples are generated when the hooks menu is opened
+.dmux/
+.dmux-hooks/examples/
+
+# claude code local state written by dmux
+.claude/dmux/*
+.claude/worktrees/*

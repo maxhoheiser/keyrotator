@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "Local merge disabled: push the branch and open a draft PR (the agent may run gh pr create --draft; only humans merge on GitHub). Nothing reaches main except through a PR." >&2
+exit 1

@@ -1,0 +1,43 @@
+# zizmor's configuration, as in post-dualezustellung-sdk and res-microservices. The commit hook runs
+# `zizmor --offline --min-severity high --config zizmor.yml` over .github/workflows/.
+#
+# Everything this file does is a decision with its reason written beside it. A finding is never silenced
+# because it is noisy: it is either fixed in the workflow or answered here.
+
+rules:
+  unpinned-uses:
+    config:
+      # Naming a policy set replaces zizmor's default, "hash-pin everything". The catch-all below keeps that for
+      # every third-party action; the two namespaces above it are the ones this repository treats as
+      # first-party and Dependabot keeps current, where a tag is the readable pin and a hash would mean a bump
+      # pull request per patch release of `actions/checkout`. A hash pin carries its release as `# v<version>`,
+      # so Dependabot moves hash and comment together (tests/unit/test_ci_workflows.py pins both).
+      # `astral-sh/setup-uv` is hash-pinned: it runs in CD's `Test and Publish`, the job that holds the write
+      # token, and a tag is a reference its owner can move.
+      policies:
+        actions/*: ref-pin
+        "*": hash-pin
+
+  dangerous-triggers:
+    # Ignored PER FILE and not per line: a line number here fails the commit of somebody editing an unrelated
+    # step. Each entry names the whole file and says why its triggers are the design. A NEW trigger added to one
+    # of these files is therefore not caught by this audit; it is caught by review, which is where a trigger
+    # change belongs anyway.
+    ignore:
+      # `workflow_run` is how CD releases only what CI verified: `version` runs only for a completed CI run of a
+      # push whose conclusion is `success` (or a dispatch on main), checks out that run's head sha on main and
+      # checks out nothing from a pull request; before anything is built it requires a green CI run for the code
+      # of that commit, on a dispatch as well. `release`, the one job with the write token, installs only the
+      # wheel `version` built and the hash-locked runtime dependencies, and pushes the tag only while the tested
+      # commit heads main.
+      - cd.yml
+      # `issue_comment` and `pull_request_review_comment` are how PR Agent is asked for a description or code
+      # suggestions (`/describe`, `/improve`). Only owners, members and collaborators trigger it, bots never, a
+      # comment starting with `/review` never, and the hash-pinned action checks out nothing from the head.
+      - pr_agent.yml
+      # `issue_comment` is how a review is asked for (`/review`). Only owners, members and collaborators start one,
+      # bots never, and a fork's pull request is never checked out. The head's code runs in the install, before the
+      # key is on the machine, and in the session's sandbox, without network; the reviewer, the skill and the poster
+      # come from the base branch; the title, the description and the branch names reach the job as files and
+      # environment values, never as `${{ }}` in a script.
+      - review.yml

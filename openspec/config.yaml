@@ -1,0 +1,60 @@
+# New changes follow openspec/schemas/spec-driven-review/: spec-driven plus a critic review that gates apply.
+# Every change of this repository is created with it (its .openspec.yaml names the schema it was created with).
+schema: spec-driven-review
+# OpenSpec's skills live in this repository (.agents/skills/, linked from .claude/skills/), so a fresh worktree or
+# container has them; `openspec update` keeps them here without asking.
+skillsScope: project
+
+context: |
+  keyrotator: a public Python 3.13 command-line tool and library (MIT, github.com/maxhoheiser/keyrotator) that
+  replaces the key tool five repositories copy today (scripts/key_tool.py and scripts/rotate_keys.py of
+  res-microservices in ../../RES/hausmeister, post-dualezustellung-sdk, leikom-sdk, leikom-rpa and idwell-sdk). It
+  keeps a repository's value files (.env.test, .env.github.<store>), the GitHub stores they feed (environments and
+  repository variables) and a ledger of the keys (.env.keys.json: names, times and salted digests, never a value) in
+  step, and makes the keys a provider lets it make. It never prints, logs or puts a key on a command line: a value
+  reaches a subprocess on stdin or in a file, and a message names a key, a store or a line number, never a value.
+  Released as GitHub tags and releases only (the PyPI name belongs to another project); consumers run it with
+  `uvx --from git+https://github.com/maxhoheiser/keyrotator@vX.Y.Z keyrotator` or pin the tag in uv.
+  Package manager uv, build hatchling + hatch-vcs, ruff plus mypy strict, pytest. Pydantic only at a boundary, once
+  there is configuration to read. No asyncio and no thread pools unless the design decides otherwise.
+  Read before planning or implementing: AGENTS.md; docs/ARCHITECTURE.md, docs/TESTING.md and docs/VENDOR-FACTS.md
+  (the plan adds them); the board in the Linear planning document (AGENTS.md "Linear"); openspec/specs/ (what the
+  package guarantees today). Every fact about an external API (GitHub, OpenRouter, a provider, the macOS keychain)
+  is an entry of docs/VENDOR-FACTS.md with the URL of its source; a shape no source states is an open question,
+  never a guess. A library's API shape is checked with context7 or its source.
+  Gate: make lint, uv run pytest tests/unit -q, make specs (openspec validate --all, strict, plus the review record
+  of every change). Tests run against fakes and generated values only: never a real value file, the ledger, the
+  keychain, a GitHub store or a provider's API, and no network.
+  Commits: `<Prefix>: <imperative summary>` of at most 72 characters (Feature, Fix, Refactor, Test, Docs, CI,
+  Chore, Perf, Security), no trailers, no AI attribution anywhere. Never merge, never touch main.
+
+rules:
+  proposal:
+    - Scope exactly one issue of the board (the Linear project keyrotator, team MAX); name its change id, its Linear issue (MAX-<n>), milestone and dependencies
+    - List every external system the change talks to (GitHub, OpenRouter, a provider, the macOS keychain, the file system of a checkout) and every open question, answered with evidence, never guessed
+  specs:
+    - Requirements use SHALL; every requirement has at least one WHEN/THEN scenario
+    - Describe observable behaviour (command, exit code, the lines it prints, the files it writes and their mode, the requests it sends), never library internals
+    - Keep every requirement's text (from `### Requirement:` to its first scenario) within 500 characters, one behaviour per requirement
+    - A scenario that shows output shows names, never a value; no requirement prints, logs or puts a key on a command line
+  design:
+    - Name the docs/ARCHITECTURE.md section each decision follows; a deviation becomes a decision-log entry listed in the tasks
+    - Name every external call (method and path, or command) with the docs/VENDOR-FACTS.md entry and its source URL; where no source states a shape, the open question that will settle it
+    - Name every library with where its API shape was verified (context7 or its source)
+  tasks:
+    - Every task states how it is verified (command, test file, observable output)
+    - "Tests follow docs/TESTING.md: unit tests under tests/unit, credential-free, against fakes and values generated in the test; never a real value file, the ledger, the keychain, a GitHub store or a provider's API; no network"
+    - A task that needs the answer to an open question is marked **Blocked:** naming the question
+    - Last task is always "run make lint, uv run pytest tests/unit -q and make specs; all green"
+
+operations:
+  apply:
+    guidance:
+      - Read AGENTS.md, docs/ARCHITECTURE.md and docs/TESTING.md before the first file; check every external API fact in docs/VENDOR-FACTS.md and the source URL it cites, and every library shape with context7, never memory
+      - "One atomic commit per task (`<Prefix>: <summary>`, at most 72 characters, no trailers, no AI attribution); commit as soon as the task passes make lint and the unit tests"
+      - Never print, log or put a key on a command line; a message names the key, the store or the line, never a value
+      - Never read, print or copy a .env* file or .env.keys.json, and never run a keyrotator command against real value files or real stores; tests use fakes and generated values only
+      - Push the branch once the gate is green and open the PR as a draft (gh pr create --draft --base main --body-file <file>), the body's first line its Linear issue (Closes MAX-<n>, or Part of MAX-<n>) and then the .github/pull_request_template.md sections; mark it ready (gh pr ready <n>) only when every task but the 🖐 ones is done, comment /review once when CI is green, then set the Linear issue to In Review with the linear-max MCP or name the issue and set In Review in the hand-back; never /review-complex (an agent that thinks it needed names it to the owner in the hand-back), never merge, never run gh pr merge
+  archive:
+    guidance:
+      - Archive only after the PR is merged, from the main checkout on a docs/ or chore/ branch; the Linear issue is closed by the merged PR, never by hand

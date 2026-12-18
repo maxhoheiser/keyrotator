@@ -1,0 +1,3 @@
+# git-secrets allowlist: one extended regular expression per line for a match that is no secret and cannot be
+# written otherwise, with its reason in a comment above it and in the pull request that adds it. Never a key, a
+# password or a token: a finding is answered by removing the value or rewording the line (AGENTS.md "Secrets").

@@ -1,0 +1,323 @@
+# The release: a tag `vX.Y.Z` on main and a GitHub release with the wheel and the sdist attached. Never PyPI: the
+# name `keyrotator` there belongs to an unrelated project, so a consumer installs from the tag. Two jobs, so the code
+# that is resolved at run time never runs beside the write token:
+#
+#   version  Determine and Build the Release: no environment, read-only. It holds the release, derives the version
+#            with commitizen, proves that a green CI run tested the code of this commit, renders the notes, builds
+#            the distributions and uploads them.
+#   release  Test and Publish: the write token. It installs only the wheel built above and the hash-locked runtime
+#            dependencies of uv.lock, checks that the installed package reports the release's version, pushes the
+#            tag only while the tested commit heads main and publishes the GitHub release.
+#
+# tests/unit/test_ci_workflows.py pins the job layout, the values, the pins and the text of the proof and tag steps.
+name: CD
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time: a run that starts after another has tagged sees that tag and derives the next version from
+# it, and a running release is never cancelled.
+concurrency:
+  group: cd-release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Determine and Build the Release
+    if: >
+      github.actor != 'github-actions[bot]' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read # the CI runs and job conclusions the proof step reads
+    outputs:
+      new_version: ${{ steps.version.outputs.new_version }}
+      new_tag: ${{ steps.version.outputs.new_tag }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen --group dev
+
+      - name: Determine release version
+        id: version
+        env:
+          # The release hold: unset until the owner sets it to release v0.1.0, so every merge before it tags nothing
+          # and v0.1.0 carries all of them.
+          RELEASES_ENABLED: ${{ vars.RELEASES_ENABLED }}
+        run: |
+          if [ "${RELEASES_ENABLED}" != "true" ]; then
+            echo "Releases are held: the repository variable RELEASES_ENABLED is not true"
+            exit 0
+          fi
+          set +e
+          # --yes answers commitizen's "Is this the first tag created?", asked only while no tag is reachable.
+          next=$(uv run cz bump --get-next --yes < /dev/null)
+          code=$?
+          set -e
+          case "${code}" in
+            0)
+              echo "new_version=${next}" >> "$GITHUB_OUTPUT"
+              echo "new_tag=v${next}" >> "$GITHUB_OUTPUT"
+              echo "Release candidate: v${next}"
+              ;;
+            3)
+              tag=$(git tag --points-at HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort | head -n 1)
+              if [ -z "${tag}" ]; then
+                echo "cz bump --get-next exited 3 but no vX.Y.Z tag points at HEAD"
+                exit 1
+              fi
+              echo "Commit already tagged with ${tag}, using existing tag."
+              echo "new_version=${tag#v}" >> "$GITHUB_OUTPUT"
+              echo "new_tag=${tag}" >> "$GITHUB_OUTPUT"
+              ;;
+            21)
+              echo "Nothing to release (cz bump --get-next exit code 21)"
+              ;;
+            *)
+              echo "cz bump --get-next failed with exit code ${code}"
+              exit "${code}"
+              ;;
+          esac
+
+      # Only code CI proved may be released. The workflow_run trigger already requires a successful CI push run, but a
+      # workflow_dispatch bypasses it, and a docs-only CI run concludes success with its two gated jobs skipped. A
+      # docs-only run proves that its commit changed no code (scripts/ci/classify-changes.sh lists no package, test
+      # or build path as docs), so the walk goes from this commit back through the commits since the last tag: a run
+      # whose Build Package and Unit Tests both succeeded is the proof and ends the walk; a run that skipped both
+      # hands the question to the parent; anything else refuses. This is what lets the CD run of a docs-only merge
+      # finish a release an earlier run handed over (the tag step below). It runs before anything is built, so a
+      # refusal costs no build.
+      - name: Require a green CI run for the code of this commit
+        if: steps.version.outputs.new_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tested="$(git rev-parse HEAD)"
+          base="$(git describe --tags --abbrev=0 --match 'v*' "${tested}^" 2>/dev/null || true)"
+          if [ -n "${base}" ]; then
+            commits="$(git rev-list "${base}..${tested}")"
+          else
+            commits="$(git rev-list "${tested}")"
+          fi
+          proven=""
+          for sha in ${commits}; do
+            run_id="$(gh run list --workflow ci.yml --commit "${sha}" --limit 20 \
+              --json databaseId,conclusion \
+              --jq '[.[] | select(.conclusion == "success")] | (first // {}) | .databaseId // empty')"
+            if [ -z "${run_id}" ]; then
+              echo "no successful CI run for ${sha}: a release needs one" >&2
+              exit 1
+            fi
+            jobs="$(gh run view "${run_id}" --json jobs --jq '.jobs[] | "\(.name)=\(.conclusion)"')"
+            echo "CI run ${run_id} for ${sha:0:7}:"
+            echo "${jobs}"
+            ran=0
+            skipped=0
+            for job in "Build Package" "Unit Tests"; do
+              if grep -qxF "${job}=success" <<<"${jobs}"; then
+                ran=$((ran + 1))
+              elif grep -qxF "${job}=skipped" <<<"${jobs}"; then
+                skipped=$((skipped + 1))
+              else
+                echo "${job} did not succeed in CI run ${run_id}: a releasable merge must be fully tested" >&2
+                exit 1
+              fi
+            done
+            if [ "${ran}" -eq 2 ]; then
+              proven="${sha}"
+              break
+            fi
+            if [ "${skipped}" -ne 2 ]; then
+              echo "CI run ${run_id} ran one of Build Package and Unit Tests and skipped the other: refusing" >&2
+              exit 1
+            fi
+            echo "${sha:0:7} is docs-only (Build Package and Unit Tests skipped): its code is its parent's, checking the parent"
+          done
+          if [ -z "${proven}" ]; then
+            echo "no fully tested commit between ${base:-the root} and ${tested:0:7}: refusing" >&2
+            exit 1
+          fi
+          echo "code of ${tested:0:7} was tested at ${proven:0:7}"
+
+      # The tag exists only in this runner's clone; the release job creates its own and pushes it after the installed
+      # wheel passed its check.
+      - name: Render release notes
+        if: steps.version.outputs.new_tag != ''
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.new_tag }}
+        run: |
+          if ! git show-ref --tags --verify --quiet "refs/tags/${RELEASE_TAG}"; then
+            git tag "${RELEASE_TAG}"
+          fi
+          uv run cz changelog "${RELEASE_TAG}" --dry-run > release-notes.md
+          cat release-notes.md
+
+      # Not locked: the build requirements of [build-system] (hatchling, hatch-vcs) are resolved from PyPI by range in
+      # the isolated build environment, here and in CI's Build Package, the two jobs that hold no write token. The job
+      # that holds it installs the wheel built here and nothing it resolves itself.
+      - name: Build package
+        if: steps.version.outputs.new_tag != ''
+        env:
+          SETUPTOOLS_SCM_PRETEND_VERSION: ${{ steps.version.outputs.new_version }}
+        run: uv run python -m build
+
+      - name: Validate package metadata
+        if: steps.version.outputs.new_tag != ''
+        run: uv run twine check dist/*
+
+      - name: Upload the release files
+        if: steps.version.outputs.new_tag != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            dist/
+            release-notes.md
+          if-no-files-found: error
+
+  release:
+    name: Test and Publish
+    needs: version
+    if: needs.version.outputs.new_tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write # the tag push and the GitHub release
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+
+      # download-artifact v8 is the release that reads what upload-artifact v7 writes (its v8.0.0 notes: "To support
+      # direct uploads in actions/upload-artifact"); the two majors move apart on purpose.
+      - name: Download the release files
+        uses: actions/download-artifact@v8
+        with:
+          name: release
+
+      # Only what uv.lock pins, each checked against its hash: the runtime dependencies, none of the groups. The
+      # wheel comes with --no-deps, so nothing is resolved anew beside the write token.
+      - name: Create clean environment and install wheel
+        run: |
+          uv export --frozen --no-default-groups --no-emit-project --output-file /tmp/keyrotator-release-requirements.txt
+          uv venv /tmp/keyrotator-release-venv --python 3.13
+          uv pip install --python /tmp/keyrotator-release-venv/bin/python --require-hashes -r /tmp/keyrotator-release-requirements.txt
+          uv pip install --python /tmp/keyrotator-release-venv/bin/python --no-deps dist/*.whl
+
+      # The import runs outside the checkout, so it resolves to the installed wheel and never to the source tree.
+      - name: Check the installed package
+        env:
+          RELEASE_VERSION: ${{ needs.version.outputs.new_version }}
+        run: |
+          cd "${RUNNER_TEMP}"
+          installed="$(/tmp/keyrotator-release-venv/bin/python -c 'import keyrotator; print(keyrotator.__version__)')"
+          if [ "${installed}" != "${RELEASE_VERSION}" ]; then
+            echo "the installed wheel reports ${installed}, the release is ${RELEASE_VERSION}" >&2
+            exit 1
+          fi
+          echo "keyrotator ${installed} imports from the installed wheel"
+
+      # GITHUB_TOKEN may create a tag only on a commit whose .github/workflows/ tree equals the head of a branch (the
+      # token never holds the `workflows` permission). This run tested the commit CI passed; when main has moved on,
+      # the CD run of the newer commit derives its version from the same tags (the same number, or a higher one) and
+      # releases that, its proof walking back through docs-only commits to the tested one. So the tag is pushed only
+      # while this commit still heads main; otherwise the run ends green and hands over. A tag is created only when it
+      # is missing and is never moved. A push refused after the compare is checked against main once more, so a merge
+      # in the seconds between the two hands over as well instead of failing the run.
+      - name: Push the tag while this commit heads main
+        id: tag
+        env:
+          RELEASE_TAG: ${{ needs.version.outputs.new_tag }}
+        run: |
+          tested="$(git rev-parse HEAD)"
+          if ! git show-ref --tags --verify --quiet "refs/tags/${RELEASE_TAG}"; then
+            git tag "${RELEASE_TAG}"
+          fi
+          tagged="$(git rev-list -n 1 "${RELEASE_TAG}")"
+          if [ "${tagged}" != "${tested}" ]; then
+            echo "${RELEASE_TAG} points at ${tagged:0:7}, not at the tested ${tested:0:7}: a tag is never moved" >&2
+            exit 1
+          fi
+          hand_over() {
+            echo "released=false" >> "$GITHUB_OUTPUT"
+            echo "main moved on to ${1:0:7} while this run tested ${tested:0:7}: the CD run of that commit releases"
+          }
+          git fetch --quiet origin main
+          head="$(git rev-parse origin/main)"
+          if [ "${head}" != "${tested}" ]; then
+            hand_over "${head}"
+            exit 0
+          fi
+          if git push origin "refs/tags/${RELEASE_TAG}"; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --quiet origin main
+          head="$(git rev-parse origin/main)"
+          if [ "${head}" != "${tested}" ]; then
+            hand_over "${head}"
+            exit 0
+          fi
+          echo "the tag push was refused although ${tested:0:7} heads main" >&2
+          exit 1
+
+      - name: Create GitHub Release
+        id: release
+        if: steps.tag.outputs.released == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ needs.version.outputs.new_version }}
+          RELEASE_TAG: ${{ needs.version.outputs.new_tag }}
+        run: |
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            echo "Release ${RELEASE_TAG} already exists, syncing assets."
+            gh release upload "${RELEASE_TAG}" dist/* --clobber
+            echo "outcome=assets-synced" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh release create "${RELEASE_TAG}" \
+            --title "v${RELEASE_VERSION}" \
+            --notes-file release-notes.md \
+            dist/*
+          echo "outcome=published" >> "$GITHUB_OUTPUT"

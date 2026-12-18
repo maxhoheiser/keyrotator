@@ -1,0 +1,30 @@
+#!/bin/bash
+# The gate is a command, never the agent's claim. Same checks as CI minus the package build and the
+# pre-commit hooks; status and the tail of the output go to the pane badge.
+# Also runnable by hand from a worktree: `.dmux-hooks/run_test` (without DMUX_* variables it only
+# prints and sets the exit code).
+set -o pipefail
+cd "${DMUX_WORKTREE_PATH:-.}" || exit 1
+
+report() {
+  [ -n "$DMUX_SERVER_PORT" ] && [ -n "$DMUX_PANE_ID" ] || return 0
+  curl -sS --max-time 5 --connect-timeout 2 -X PUT "http://localhost:$DMUX_SERVER_PORT/api/panes/$DMUX_PANE_ID/test" \
+    -H 'Content-Type: application/json' -d "$1" >/dev/null
+}
+
+gate() {
+  make lint && uv run --frozen pytest tests/unit -q && make specs
+}
+
+report '{"status":"running"}'
+OUT="$(mktemp "${TMPDIR:-/tmp}/dmux-test.XXXXXX")" || { report '{"status":"failed"}'; exit 1; }
+trap '[ -n "${STATUS:-}" ] || report "{\"status\":\"failed\"}"; rm -f "$OUT"' EXIT
+if gate 2>&1 | tee "$OUT"; then STATUS=passed; else STATUS=failed; fi
+if command -v jq >/dev/null 2>&1; then
+  PAYLOAD="$(jq -n --arg status "$STATUS" --rawfile output "$OUT" '{status: $status, output: ($output | .[-5000:])}')" \
+    || PAYLOAD="{\"status\":\"$STATUS\"}"
+  report "$PAYLOAD"
+else
+  report "{\"status\":\"$STATUS\"}"
+fi
+[ "$STATUS" = passed ]

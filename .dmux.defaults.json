@@ -1,0 +1,9 @@
+{
+  "permissionMode": "",
+  "enableAutopilotByDefault": false,
+  "enableGoalModeByDefault": false,
+  "defaultAgent": "claude",
+  "enabledAgents": ["claude", "opencode"],
+  "baseBranch": "main",
+  "promptForGitOptionsOnCreate": true
+}

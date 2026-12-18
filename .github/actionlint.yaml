@@ -1,0 +1,3 @@
+# actionlint's configuration. Every job runs on a GitHub-hosted runner (a public repository runs them free), so
+# nothing needs declaring here; everything actionlint reports is a finding to fix, not to silence.
+{}

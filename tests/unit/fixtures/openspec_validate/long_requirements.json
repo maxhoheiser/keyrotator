@@ -1,0 +1,56 @@
+{
+  "items": [
+    {
+      "id": "02-check",
+      "type": "change",
+      "valid": true,
+      "issues": [
+        {
+          "level": "WARNING",
+          "path": "cli/check/spec.md",
+          "message": "ADDED \"Check names the due keys\": Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior."
+        },
+        {
+          "level": "WARNING",
+          "path": "cli/check/spec.md",
+          "message": "MODIFIED \"Rotate records the key\": Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior."
+        }
+      ],
+      "durationMs": 12
+    },
+    {
+      "id": "cli/rotate",
+      "type": "spec",
+      "valid": true,
+      "issues": [
+        {
+          "level": "WARNING",
+          "path": "requirements[0]",
+          "message": "Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior."
+        },
+        {
+          "level": "INFO",
+          "path": "requirements[2]",
+          "message": "An informational hint that strict validation ignores."
+        }
+      ],
+      "durationMs": 3
+    },
+    {
+      "id": "cli/push",
+      "type": "spec",
+      "valid": true,
+      "issues": [],
+      "durationMs": 2
+    }
+  ],
+  "summary": {
+    "totals": { "items": 3, "passed": 3, "failed": 0 },
+    "byType": {
+      "change": { "items": 1, "passed": 1, "failed": 0 },
+      "spec": { "items": 2, "passed": 2, "failed": 0 }
+    }
+  },
+  "version": "1.0",
+  "root": { "path": "/repo", "source": "nearest" }
+}

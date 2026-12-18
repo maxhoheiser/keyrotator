@@ -1,0 +1,54 @@
+name: PR Agent
+
+on:
+  # The two events a pull request sees once: opened ready, or opened as a draft and marked ready later.
+  pull_request:
+    types: [opened, ready_for_review]
+  issue_comment:
+    types: [created, edited]
+  pull_request_review_comment:
+    types: [created, edited]
+
+jobs:
+  pr_agent:
+    # Bots never start it, a draft waits until it is ready, and a comment starts it only from an owner, a member or a
+    # collaborator. The comment body is left to PR Agent's own command parsing, with one exception: /review and
+    # /review-complex belong to review.yml, and PR Agent would answer both.
+    if: >
+      github.event.sender.type != 'Bot' &&
+      (
+        (
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.draft == false
+        ) ||
+        (
+          (github.event_name == 'issue_comment' || github.event_name == 'pull_request_review_comment') &&
+          contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) &&
+          !startsWith(github.event.comment.body, '/review')
+        )
+      )
+    runs-on: ubuntu-24.04
+    # OPENROUTER_KEY is a secret of this environment alone: no workflow reads a secret of the repository or of
+    # the organisation.
+    environment: pr-review
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Run PR Agent
+        # Hash-pinned, like every third-party action here: PR Agent runs on `issue_comment` with
+        # issues/pull-requests write and is handed OPENROUTER_KEY, so the code it runs is a commit this
+        # repository reviewed and not whatever the branch tip holds. The trailing version comment is what lets
+        # Dependabot bump both (weekly, `CI:` prefix); a branch reference would never be updated by it at all.
+        uses: the-pr-agent/pr-agent@e673a02076ce09a4726c3d0c3cc85780e59ca52b # v0.50.0
+        env:
+          OPENROUTER__KEY: ${{ secrets.OPENROUTER_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The one thing PR Agent does on its own: the description, once, when the pull request is ready. No review
+          # (that is review.yml, on a /review comment alone) and no code suggestions; /describe and /improve still
+          # answer a member's comment.
+          github_action_config.auto_describe: "true"
+          github_action_config.auto_review: "false"
+          github_action_config.auto_improve: "false"
+          github_action_config.pr_actions: '["opened", "ready_for_review"]'

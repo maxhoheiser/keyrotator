@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "permissions": {
+    "allow": [
+      "Bash(openspec *)",
+      "Bash(make lint)",
+      "Bash(make test)",
+      "Bash(make specs)",
+      "Bash(make format)",
+      "Bash(uv run *)",
+      "Bash(uv sync *)",
+      "Bash(uvx *)",
+      "Bash(mkdir -p *)",
+      "Bash(mv *)",
+      "Bash(/bin/cat *)",
+      "Bash(command cat *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git fetch *)",
+      "Bash(git checkout *)",
+      "Bash(git switch *)",
+      "Bash(git rebase *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr edit *)"
+    ],
+    "deny": [
+      "Bash(gh pr merge *)",
+      "Bash(gh api */merge*)",
+      "Bash(gh api *mergePullRequest*)",
+      "Bash(gh api *enablePullRequestAutoMerge*)",
+      "Bash(git merge *)",
+      "Bash(rm -rf *)",
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ]
+  },
+  "deniedMcpServers": [
+    { "serverName": "claude.ai Gmail" },
+    { "serverName": "claude.ai Google Drive" },
+    { "serverName": "claude.ai Microsoft 365" },
+    { "serverName": "claude.ai Composio" },
+    { "serverName": "claude.ai Whimsical" },
+    { "serverName": "claude.ai Excalidraw" },
+    { "serverName": "claude.ai Postman" }
+  ]
+}
