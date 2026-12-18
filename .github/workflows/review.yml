@@ -247,7 +247,7 @@ jobs:
 
       - name: Setup uv
         if: steps.pr.outputs.fork == 'false' && steps.collect.outputs.code == 'true'
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           save-cache: false
@@ -315,7 +315,7 @@ jobs:
         id: session
         if: steps.pr.outputs.fork == 'false'
         # Hash-pinned, like every third-party action here; the trailing version is what Dependabot bumps.
-        uses: anthropics/claude-code-action@c84e279f859e2591391e95bd309286eb111c345f # v1.0.284
+        uses: anthropics/claude-code-action@8691f69327002595490e21392d8cf8d0308763df # v1.0.294
         env:
           ANTHROPIC_BASE_URL: http://127.0.0.1:8787/api
           # A placeholder: the proxy replaces it with the key.

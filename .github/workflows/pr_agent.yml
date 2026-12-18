@@ -41,7 +41,7 @@ jobs:
         # issues/pull-requests write and is handed OPENROUTER_KEY, so the code it runs is a commit this
         # repository reviewed and not whatever the branch tip holds. The trailing version comment is what lets
         # Dependabot bump both (weekly, `CI:` prefix); a branch reference would never be updated by it at all.
-        uses: the-pr-agent/pr-agent@e673a02076ce09a4726c3d0c3cc85780e59ca52b # v0.50.0
+        uses: the-pr-agent/pr-agent@e34269a5faca6de7c5ef29b0a8eee417ee3019d0 # v0.51.0
         env:
           OPENROUTER__KEY: ${{ secrets.OPENROUTER_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
