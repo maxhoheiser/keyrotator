@@ -32,7 +32,8 @@ repository's variables, a Deploybase project scope, a Scalingo app, a Railway se
 local run reads. A **key** is one credential with the **provider** that issues it and its **targets**: the lines of
 the value files that hold it. A **connection** is the credential keyrotator itself uses to call a provider's or a
 store's management API (an OpenRouter management key, a Railway account token): it lives in the login keychain,
-never in a value file.
+never in a value file of its own: it is read from the keychain, or, where the same credential is also a key of
+the table (a Deploybase Member key a workflow uses too), from that key's line in its value file (`from_key`).
 
 The life of a key is six steps, each runnable alone, and `cycle` runs them in order:
 
@@ -62,8 +63,9 @@ keyrotator/
 ├── ledger.py          .env.keys.json: stages, digests, migration from the key tool's format
 ├── steps.py           validate, rotate, check, push, verify, prune, cycle, list, update, align
 ├── safety.py          terminal guard, no-redirect HTTP, secure(), masked failures, process runner (stdin only)
+├── tries.py           the built-in tries (`http`): one read-only call with a key
 ├── lint.py            `keyrotator lint`: the table against templates, workflows and the Makefile; reads no value
-├── connections.py     Connection: where a management credential lives (keychain via keyring, or a value file)
+├── connections.py     Connection: where a management credential lives (keychain via keyring, or a key of the table)
 ├── providers/
 │   ├── by_hand.py     ByHand: a person issues and ends it
 │   ├── made_here.py   MadeHere: a random secret no service issues
@@ -80,8 +82,8 @@ keyrotator/
     └── railway.py     RailwayStore: a service's variables in one environment; a redeploy
 ```
 
-The core (everything outside `providers/neon.py`, `logfire.py`, `gemini.py`) depends on python-dotenv, keyring and
-Pydantic only, so `uvx` runs it in a repository with no Python. An extra adds what its provider needs.
+The core (everything outside `providers/neon.py`, `logfire.py`, `gemini.py`) depends on python-dotenv, keyring,
+Pydantic and PyYAML (lint reads workflows) only, so `uvx` runs it in a repository with no Python. An extra adds what its provider needs.
 
 ## 4. The model
 
@@ -134,11 +136,19 @@ monthly_usd = 50
 models = ["vendor/model-a", "vendor/model-b"]
 
 [keys.vendor]
-provider = { type = "by-hand", service = "Vendor API",
-             issued_by = "the vendor issues the token of the test tenant",
-             ended_by = "have the vendor end the earlier token" }
-try = { type = "http", url = "{base}/me", bearer = "token", hosts = ["test.api.example.com"] }
 shared = { variable = "VENDOR_TOKEN", files = [".env.test", ".env.github.ci"], needs = { base = "VENDOR_BASE_URL" } }
+
+[keys.vendor.provider]
+type = "by-hand"
+service = "Vendor API"
+issued_by = "the vendor issues the token of the test tenant"
+ended_by = "have the vendor end the earlier token"
+
+[keys.vendor.try]
+type = "http"
+url = "{base}/me"
+bearer = "token"
+hosts = ["test.api.example.com"]
 
 [keys.openrouter]
 base = "example-sdk-review"
@@ -240,6 +250,7 @@ Makefile); each OpenRouter guardrail names exactly the models the workflows and 
 | Read a management key | keyring (`get_password(service, account)`); on macOS the same generic password `security add-generic-password -s … -a …` writes | deletes the `security` shell-out, works on Linux and Windows too |
 | Validate the table | Pydantic v2 | the boundary of the package; clear errors with the path |
 | TOML | `tomllib` (stdlib) | read only |
+| Workflows for `lint` | PyYAML `safe_load` | `lint` reads `.github/workflows/*.yml`; parsing YAML by hand would be a parser of our own |
 | GitHub | the `gh` CLI, value on stdin | `gh` encrypts a secret for the store and holds the person's login |
 | HTTP | `urllib` with a no-redirect opener | a key is never sent on to a host a redirect names |
 
@@ -283,3 +294,11 @@ CI runs `keyrotator lint`; its `test_key_tries.py` stays where it tests its own 
 | OQ-5 | Which OpenRouter workspace and management key keyrotator's own review key lives in | 11 | the owner (🖐) |
 | OQ-6 | `gh secret set` trims the trailing line break of stdin (VENDOR-FACTS §7), so a PEM value in a GitHub secret lacks the final newline its value file holds. Does any consumer need it? | 03 | the post SDK's integration suite reads its certificate from such a secret; checked in its adoption change, documented in ADOPTING.md |
 | OQ-7 | Scalingo token creation needs `X-Authorization-OTP` when the account has 2FA (VENDOR-FACTS §4): ask for the code on the terminal, or leave the Scalingo token by hand? | 06 | the owner, while 06 is planned in detail |
+
+## 13. Decision log
+
+A change that deviates from a section above records it here in the same pull request: the date, the change, the
+section, what was decided and why. The section itself is then corrected.
+
+| Date | Change | Section | Decision | Why |
+|---|---|---|---|---|
