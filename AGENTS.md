@@ -3,9 +3,9 @@
 ## Project Overview
 
 `keyrotator` is a **command-line tool and Python library** that keeps the keys of a repository in step: the value
-files of a checkout (`.env.test`, `.env.github.<store>`), the GitHub stores they feed (environments and repository
-variables) and a ledger of the keys (`.env.keys.json`: a name, a time and a salted digest of each key, never a
-key). It says when a key is due, tries a key, pushes it, verifies the stores, prunes the key it replaced, and makes
+files of a checkout (`.env.test`, `.env.github.<store>`), the stores they feed (GitHub environments and repository
+variables, Deploybase, Scalingo, Railway), described in one `keyrotator.toml` per repository, and a ledger of the
+keys (`.env.keys.json`: a name, a time and a salted digest of each key, never a key). It says when a key is due, tries a key, pushes it, verifies the stores, prunes the key it replaced, and makes
 the keys a provider lets it make. It replaces `scripts/key_tool.py` and `scripts/rotate_keys.py`, which five
 repositories copy today (res-microservices, post-dualezustellung-sdk, leikom-sdk, leikom-rpa, idwell-sdk). Public,
 MIT, GitHub `maxhoheiser/keyrotator`.
@@ -25,6 +25,9 @@ only, never PyPI (the name there belongs to an unrelated project); a consumer ru
 | Document | What it holds | Consult when |
 |---|---|---|
 | [Planning: scope, milestones and board](https://linear.app/maxhoh/document/planning-scope-milestones-and-board-ac3cdbf36fd8), the planning document of the Linear project [keyrotator](https://linear.app/maxhoh/project/keyrotator-f499c545a1b1) | Scope, definition of done, milestones, the **board** of OpenSpec changes (one change = one PR) with their dependencies and issues; a step's status is its issue's | Picking the next step; planning a new one (Linear) |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The owner's decisions (D1–D10), the model, the TOML table, the connector names, the rotation stages, `keyrotator lint`, dependencies, distribution, the adopters, the open questions | Designing or touching any module; anything an OQ item covers: never guess one |
+| [docs/TESTING.md](docs/TESTING.md) | Unit and live rules: fakes of the protocols and of `run`/`ask`/the keychain, generated values only, the on-demand live suite against sandboxes | Writing any test |
+| [docs/VENDOR-FACTS.md](docs/VENDOR-FACTS.md) | Every fact about Infisical's names, AWS's stages, Railway, Scalingo, Deploybase, OpenRouter and GitHub that keyrotator relies on, each with its source URL | Every call to a vendor; a fact not there is an open question |
 | [docs/WORKFLOW.md](docs/WORKFLOW.md) | The two loops: plan a change as the planner, implement it in a dmux worktree, gate, PR, review, archive | Starting any work; setting up a machine |
 | `openspec/` | `changes/<id>/` (proposal, specs, design, tasks, the critic's review) for open steps; `specs/` the merged behaviour; `config.yaml` the rules every artifact follows; `schemas/spec-driven-review/` the artifacts and the review gate | Reading what a step must deliver; checking what the package guarantees today; `make specs` validates all of it |
 | [README.md](README.md), [CHANGELOG.md](CHANGELOG.md) | How a consumer installs a tag; every breaking change with its replacement | A release, a breaking change |
