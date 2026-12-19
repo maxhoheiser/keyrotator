@@ -19,6 +19,9 @@ repos:
       - id: ruff-check
         args: [--fix]
       - id: ruff-format
+        # Python only: ruff formats code blocks in Markdown by default, which would rewrite OpenSpec plans
+        # and void their review records (scripts/validate_specs.py). Change 00 replaces this hook.
+        types_or: [python, pyi]
 
   - repo: https://github.com/pre-commit/mirrors-mypy
     rev: v2.3.1
