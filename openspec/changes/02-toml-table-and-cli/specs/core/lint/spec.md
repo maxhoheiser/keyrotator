@@ -6,15 +6,30 @@
 
 ## ADDED Requirements
 
+### Requirement: lint reads the working tree it runs in
+`keyrotator lint` SHALL take its root from `git rev-parse --show-toplevel`, the working tree it runs in, and read the table there, or the one `--config` or `KEYROTATOR_CONFIG` names, with the templates, workflows, Makefile and guardrail files of that tree. `KEYROTATOR_ROOT`, which names the main checkout of the value files, SHALL not move it. Outside a checkout lint SHALL end with one line and exit 1.
+
+#### Scenario: lint in a worktree reads the worktree's table
+- **WHEN** `keyrotator lint` runs in a worktree whose branch adds the place `github-staging`, its template and the workflow that reads it, none of which the main checkout has, and whose main checkout lacks the template of its place `github-cd`
+- **THEN** lint reads the worktree's table, templates and workflows, names neither `github-staging` nor `github-cd`, and ends with `lint: done.`
+
+#### Scenario: The main checkout named
+- **WHEN** `KEYROTATOR_ROOT` names the main checkout while `keyrotator lint` runs in a worktree whose template lacks a target's variable that the main checkout's template has
+- **THEN** a finding names the worktree's template and that variable
+
 ### Requirement: lint reads no value
-`keyrotator lint` SHALL read the table, the templates, the workflows under `.github/workflows/`, the `Makefile` and the files a guardrail's `called_in` names, and ask git which paths it ignores. It SHALL never open a place's value file, a file whose name begins with `.env` or the ledger, read the keychain, call a store or a provider, import Python the table names, or need a terminal.
+`keyrotator lint` SHALL read the table, the templates, the workflows under `.github/workflows/`, the `Makefile` and the files a guardrail's `called_in` names, and ask git which paths it ignores. It SHALL never open a place's value file, a file whose name begins with `.env` or the ledger, read the keychain, call a store or a provider, import or build an entry of `type = "python"`, or need a terminal, so it runs under `uvx` for every table.
 
 #### Scenario: Value files nobody may read
 - **WHEN** every place's value file and the ledger exist with mode 000 and the table, templates, workflows and Makefile agree, and `keyrotator lint` runs with standard input not a terminal
 - **THEN** stdout ends with `lint: done.`, and the exit status is 0
 
+#### Scenario: A table that names Python
+- **WHEN** the store of `places.app` is `{ type = "python", ref = "repo_stores:AppStore" }`, no such module can be imported, the rest of the tree agrees, and `keyrotator lint` runs
+- **THEN** stdout ends with `lint: done.`, no line names `uv run keyrotator`, and the exit status is 0
+
 ### Requirement: Each finding is one line and lint ends with one
-Each finding SHALL be one line `<file>: <sentence>`, the file the finding is in or about, naming the variables, keys, places, workflows or targets involved. lint SHALL end with `lint: done.` and exit 0 when it found nothing, and otherwise with `lint: <n> failed, each named above.` and the remedy, and exit 1. `lint` SHALL take no word.
+Each finding SHALL be one line `<file>: <sentence>`, the file the finding is in or about, naming the variables, keys, places, workflows or targets involved. lint SHALL end with `lint: done.` and exit 0 when it found nothing, and otherwise with `lint: <n> failed, each named above.` and the remedy, and exit 1. `lint` SHALL take no word and no flag.
 
 #### Scenario: Two findings
 - **WHEN** one template lacks a target's variable and one workflow reads a secret outside an environment
@@ -23,6 +38,10 @@ Each finding SHALL be one line `<file>: <sentence>`, the file the finding is in 
 #### Scenario: A word
 - **WHEN** `keyrotator lint github-ci` runs
 - **THEN** stderr holds a line beginning `keyrotator: ` that says `lint` takes no word, and the exit status is 1
+
+#### Scenario: A flag
+- **WHEN** `keyrotator lint --force` runs
+- **THEN** stderr holds `keyrotator: --force is no flag of this command; it takes none`, and the exit status is 1
 
 ### Requirement: Every place has its template and every template its place
 Every place's template SHALL be a file of the templates directory, and every file of that directory SHALL be the template of a place.
@@ -134,11 +153,11 @@ For a guardrail with `called_in`, every model SHALL be named in one of those fil
 - **THEN** a finding names the guardrail and `vendor/model-b`
 
 ### Requirement: The key targets of the Makefile are commands
-Where the root has a `Makefile`, every target `keys-<word>` SHALL name a command of keyrotator, and where the table has a guardrail and the Makefile a `keys-` target, `keys-guardrails` SHALL be one of them. lint SHALL read the Makefile as text, expanding `$(NAME)` from its `NAME :=` and `NAME =` lines, and SHALL never run make.
+Where the root has a `Makefile`, every target `keys-<word>` SHALL name a command of keyrotator, one of the key tool's thirteen or `lint`, and where the table has a guardrail and the Makefile a `keys-` target, `keys-guardrails` SHALL be one of them. lint SHALL read the Makefile as text, expanding `$(NAME)` from its `NAME :=` and `NAME =` lines, and SHALL never run make.
 
 #### Scenario: A target of no command
-- **WHEN** the Makefile's `KEY_TARGETS := keys-list keys-rotate keys-renew` stands before a rule `$(KEY_TARGETS):`
-- **THEN** a finding names the `Makefile` and `keys-renew`
+- **WHEN** the Makefile's `KEY_TARGETS := keys-list keys-rotate keys-lint keys-renew` stands before a rule `$(KEY_TARGETS):`
+- **THEN** a finding names the `Makefile` and `keys-renew`, and no finding names `keys-lint`
 
 #### Scenario: No target for the guardrails
 - **WHEN** the table has a guardrail and the Makefile has `keys-` targets but no `keys-guardrails`

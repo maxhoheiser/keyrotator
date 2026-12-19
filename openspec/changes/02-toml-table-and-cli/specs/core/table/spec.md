@@ -6,8 +6,8 @@
 
 ## ADDED Requirements
 
-### Requirement: The table is found at the root of the main checkout
-The root SHALL be `KEYROTATOR_ROOT`, else the parent of the directory `git rev-parse --path-format=absolute --git-common-dir` prints. The table SHALL be the file `--config` names, else the one `KEYROTATOR_CONFIG` names, else `keyrotator.toml` at the root. A root that cannot be found or a table that does not exist SHALL end the command with one line and exit 1 before anything else is read.
+### Requirement: The table of the steps is found at the root of the main checkout
+For every command but `lint`, the root SHALL be `KEYROTATOR_ROOT`, else the parent of the directory `git rev-parse --path-format=absolute --git-common-dir` prints, and the table the file `--config` names, else the one `KEYROTATOR_CONFIG` names, else `keyrotator.toml` at the root. A root that cannot be found or a table that does not exist SHALL end the command with one line naming what was looked for, and exit 1 before anything else is read.
 
 #### Scenario: From a worktree
 - **WHEN** `keyrotator envs` runs in a worktree whose git common directory is `<main>/.git`, with `KEYROTATOR_ROOT`, `KEYROTATOR_CONFIG` and `--config` unset
@@ -25,16 +25,20 @@ The root SHALL be `KEYROTATOR_ROOT`, else the parent of the directory `git rev-p
 - **WHEN** the root holds no `keyrotator.toml` and neither `--config` nor `KEYROTATOR_CONFIG` names one
 - **THEN** stderr holds one line beginning `keyrotator: no keyrotator.toml at ` that names the root and `--config`, and the exit status is 1
 
+#### Scenario: A named table that does not exist
+- **WHEN** `keyrotator --config missing.toml envs` runs where no `missing.toml` exists, and then `keyrotator envs` with `KEYROTATOR_CONFIG` naming it
+- **THEN** stderr holds `keyrotator: no table at missing.toml, which --config names` and then `keyrotator: no table at missing.toml, which KEYROTATOR_CONFIG names`, and each exits 1
+
 #### Scenario: Outside a checkout
 - **WHEN** `git rev-parse` finds no repository and `KEYROTATOR_ROOT` is unset
 - **THEN** stderr holds one line naming `KEYROTATOR_ROOT`, and the exit status is 1
 
 ### Requirement: The whole table is validated before any step runs
-Every section and entry SHALL be validated before the command's first step. An unknown field, a missing required field, a value of another TOML type than the field's and a `type` no built-in has SHALL each be an error. Every error SHALL be printed on stderr as its own line `keyrotator: <table>: <path>: <message>`, and the command SHALL exit 1 without opening a value file, the ledger or the keychain and without calling a store or a provider.
+Every section and entry SHALL be validated before the command's first step. An unknown field, a missing required field, a value of another TOML type than the field's and a `type` no registered type of its section has SHALL each be an error. Every error SHALL be its own line `keyrotator: <table>: <path>: <message>` on stderr, the last line SHALL count them, and the command SHALL exit 1 without opening a value file, the ledger or the keychain or calling a store or a provider.
 
 #### Scenario: A misspelt field
 - **WHEN** the provider of `keys.vendor` has `issued_bi` in place of `issued_by` and `keyrotator check vendor` runs
-- **THEN** stderr holds `keyrotator: keyrotator.toml: keys.vendor.provider.issued_bi: Extra inputs are not permitted` and `keyrotator: keyrotator.toml: keys.vendor.provider.issued_by: Field required`, no value file was opened, and the exit status is 1
+- **THEN** stderr holds `keyrotator: keyrotator.toml: keys.vendor.provider.issued_bi: Extra inputs are not permitted`, `keyrotator: keyrotator.toml: keys.vendor.provider.issued_by: Field required` and `keyrotator: keyrotator.toml does not load: 2 failed, each named above`, no value file was opened, and the exit status is 1
 
 #### Scenario: A number given as text
 - **WHEN** the table has `max_age_days = "90"` under `[settings]`
@@ -42,10 +46,10 @@ Every section and entry SHALL be validated before the command's first step. An u
 
 #### Scenario: Not TOML
 - **WHEN** the table holds a line the TOML decoder refuses
-- **THEN** stderr holds one line naming the table and the decoder's line and column, and the exit status is 1
+- **THEN** stderr holds a line naming the table and the decoder's line and column, and the exit status is 1
 
 ### Requirement: An error names its path and never a value
-The path of an error SHALL be the dotted path of its entry in the table (`keys.vendor.targets.0.file`): a list item by its index, and without the `type` the entry was checked as. Its message SHALL speak of the field and SHALL never hold a string the table gave, other than a `type` that names no built-in.
+The path of an error SHALL be the dotted path of its entry in the table (`keys.vendor.targets.0.file`): a list item by its index, and without the `type` the entry was checked as. Its message SHALL hold no value of the table: a line, the TOML decoder's included, SHALL repeat only names of tables and fields and a `type` no registered type has, each as `[key]` where it has a known key's shape.
 
 #### Scenario: The type is no part of the path
 - **WHEN** the by-hand provider of `keys.vendor` lacks `service`
@@ -55,16 +59,28 @@ The path of an error SHALL be the dotted path of its entry in the table (`keys.v
 - **WHEN** `expiry_warning_days` under `[settings]` is a generated string of 24 characters
 - **THEN** the line names `settings.expiry_warning_days`, and the generated string appears nowhere in stdout or stderr
 
+#### Scenario: A key pasted as a name or a type
+- **WHEN** `[settings]` holds a field whose name is a generated string with the shape of an OpenRouter key, and the store of `places.github-ci` has such a string as its `type`
+- **THEN** one line names `settings.[key]` and another `places.github-ci.store`, and neither generated string appears in stdout or stderr
+
+#### Scenario: A key in the decoder's sentence
+- **WHEN** the table declares the table `[settings.<a generated string with the shape of an OpenRouter key>]` twice
+- **THEN** stderr holds a line naming the table, `[key]` and the decoder's line and column, the generated string appears nowhere in stdout or stderr, and the exit status is 1
+
 ### Requirement: Settings take their defaults
-`[settings]` SHALL take `max_age_days` (a positive integer, default 90), `expiry_warning_days` (zero or more, default 14), `templates` (default `env.examples`), `ledger` (default `.env.keys.json`), `extra_paths` (default none) and `name` (default the root directory's name). A table without `[settings]` SHALL get every default. `templates` and `ledger` SHALL be relative paths that stay inside the root.
+`[settings]` SHALL take `max_age_days` (a positive integer, default 90), `expiry_warning_days` (zero or more, default 14), `templates` (default `env.examples`), `ledger` (default `.env.keys.json`), `extra_paths` (default none) and `name`, the repository's name, which has no default and which a table with a guardrail SHALL give. A table without `[settings]` SHALL get every default. `templates` and `ledger` SHALL be relative paths that stay inside the root.
 
 #### Scenario: No settings
-- **WHEN** the table has no `[settings]` and its root directory is named `example-sdk`
-- **THEN** it loads with a key due at 90 days, a warning 14 days before a certificate ends, the templates in `env.examples/`, the ledger `.env.keys.json` and the name `example-sdk`
+- **WHEN** the table has no `[settings]` and no guardrail
+- **THEN** it loads with a key due at 90 days, a warning 14 days before a certificate ends, the templates in `env.examples/` and the ledger `.env.keys.json`
 
 #### Scenario: A setting out of range or outside the root
 - **WHEN** the table has `max_age_days = 0`, or `ledger = "../keys.json"`
 - **THEN** the table does not load, and the line names `settings.max_age_days`, or `settings.ledger`
+
+#### Scenario: A guardrail without the repository's name
+- **WHEN** the table has `[guardrails.review]` and no `name` under `[settings]`
+- **THEN** the table does not load, and the line names `settings.name`
 
 ### Requirement: A place is a value file and its store
 `[places.<name>]` SHALL take `file`, a path relative to the root that stays inside it, an optional `store` and an optional `template`. The template SHALL default to `env.example.<n>` for a file `.env.<n>`, and a place whose file is not of that form SHALL name its template. No two places SHALL have the same file.
@@ -85,7 +101,7 @@ The path of an error SHALL be the dotted path of its entry in the table (`keys.v
 A store `type = "github"` SHALL be the repository's variables where it names nothing, the GitHub environment `environment` names, or the Dependabot secrets with `app = "dependabot"`. `environment` and `app` SHALL exclude each other. `production = true` SHALL mark the store as one whose question no flag answers.
 
 #### Scenario: The three GitHub stores
-- **WHEN** three places have the stores `{ type = "github" }`, `{ type = "github", environment = "ci" }` and `{ type = "github", app = "dependabot" }`, and `keyrotator envs` runs
+- **WHEN** three places have the stores `{ type = "github" }`, `{ type = "github", environment = "ci" }` and `{ type = "github", app = "dependabot" }`, and `envs` runs on the table's Config
 - **THEN** their lines end in `the repository variables`, `GitHub environment ci` and `the Dependabot secrets`
 
 #### Scenario: An environment and an app
@@ -125,8 +141,8 @@ Key and place names SHALL be words of lowercase letters, digits and hyphens, and
 - **WHEN** `keys.vendor` and `keys.backup` both hold `VENDOR_TOKEN` of `.env.test`
 - **THEN** the table does not load, and the line names the second key and `VENDOR_TOKEN` of `.env.test`
 
-### Requirement: The built-in providers
-A provider SHALL be `type = "by-hand"` with `service`, `issued_by` and an optional `ended_by`; `type = "made-here"` with `owner`, `min_length`, `cost` and `ended_by`; `type = "openrouter"` naming a `connection` of type `openrouter` and a `guardrail` of the table; or `type = "python"`. A `connection` or `guardrail` the table does not have SHALL be an error at that field.
+### Requirement: The providers made by hand, made here and at OpenRouter
+A provider `type = "by-hand"` SHALL take `service`, `issued_by` and an optional `ended_by`; a provider `type = "made-here"` `owner`, `min_length`, `cost` and `ended_by`; a provider `type = "openrouter"` a `connection` of type `openrouter` and a `guardrail` of the table. A `connection` or `guardrail` the table does not have SHALL be an error at that field.
 
 #### Scenario: A guardrail the table lacks
 - **WHEN** the OpenRouter provider of `keys.openrouter` names `guardrail = "reviews"` and the table has only `[guardrails.review]`
@@ -137,7 +153,7 @@ A provider SHALL be `type = "by-hand"` with `service`, `issued_by` and an option
 - **THEN** the table loads, and `keyrotator targets signing` prints its lines
 
 ### Requirement: A key made by hand is tried by its try
-A key whose provider is `by-hand` SHALL have a `try`, and a key of any other provider SHALL have none. A try's `role` SHALL name the argument of the try the key is, by default the role its `bearer` or `header` names, and SHALL be given where neither does. `cost` SHALL say what a try does beside answering, so it is asked for first. A try SHALL be of type `http`, `openrouter` or `python`.
+A key whose provider is `by-hand` SHALL have a `try`, and a key of any other provider none. A try's `role` SHALL name the argument of the try the key is, by default the role its `bearer` or `header` names, and SHALL be given where neither does. `cost` SHALL say what a try does beside answering, so it is asked for first.
 
 #### Scenario: A by-hand key without a try
 - **WHEN** `keys.vendor` has a by-hand provider and no `try`
@@ -148,7 +164,7 @@ A key whose provider is `by-hand` SHALL have a `try`, and a key of any other pro
 - **THEN** the table does not load, and the line names `keys.openrouter.try`
 
 #### Scenario: A role nothing gives
-- **WHEN** the by-hand key `keys.client` has `try = { type = "python", ref = "scripts.key_tries:try_client" }`
+- **WHEN** the by-hand key `keys.client` has `try = { type = "python", ref = "repo_tries:try_client" }`
 - **THEN** the table does not load, and the line names `keys.client.try.role`
 
 ### Requirement: The http try sends one request
@@ -167,7 +183,7 @@ A try `type = "http"` SHALL send one request: `method` GET (default) or POST to 
 - **THEN** no second request is sent, and the try fails with `answers 302`
 
 ### Requirement: A base URL from a file goes to the table's hosts alone
-A `url` beginning with `{role}` SHALL take that role's value as a base URL that is `https`, names no user before its host, loses its query and fragment, and has a host among `hosts`, which such a try SHALL name; otherwise the try SHALL fail before any request. Other placeholders SHALL be percent-encoded. A `url` without such a start SHALL begin with `https://` and name no `hosts`.
+A `url` beginning with `{role}` SHALL take that role's value as a base URL that is `https`, names no user before its host, loses its query and fragment, and has a host among `hosts`, which such a try SHALL name; else it SHALL fail before any request. The text after that start SHALL be empty or begin with `/`. Any other `url` SHALL begin with `https://`, hold no placeholder before the next `/` and name no `hosts`. Other placeholders SHALL be percent-encoded.
 
 #### Scenario: A base on another host
 - **WHEN** the file's base URL is `https://other.example.com` and the try's `hosts` are `["test.api.example.com"]`
@@ -181,6 +197,14 @@ A `url` beginning with `{role}` SHALL take that role's value as a base URL that 
 - **WHEN** a try has `url = "{base}/me"` and no `hosts`
 - **THEN** the table does not load, and the line names the try's `hosts`
 
+#### Scenario: A host after the base
+- **WHEN** a try has `url = "{base}.other.example/me"` and `hosts = ["test.api.example.com"]`
+- **THEN** the table does not load, and the line names the try's `url`
+
+#### Scenario: A placeholder in the host
+- **WHEN** a try has `url = "https://{tenant}.api.example.com/me"`, or `url = "https://{host}/me"`
+- **THEN** the table does not load, and the line names the try's `url`
+
 ### Requirement: An http try names only roles it is given
 Every role an http try names SHALL be given to it: for a key, its `role` or one of the `needs` of every target; for a probe, one of its `uses`. A key's role SHALL appear in the request and never in the `url`, and no role of a probe whose variable looks like a credential SHALL appear in the `url`.
 
@@ -193,7 +217,7 @@ Every role an http try names SHALL be given to it: for a key, its `role` or one 
 - **THEN** the table does not load, and the line names the try's `url`
 
 ### Requirement: The http try's answer
-A status the try `expect`s (default 200) SHALL prove the key with `<service> answers <status>`, where the service is the by-hand provider's `service` or the probe's name. Any other status SHALL fail with the same words and, where the answer's JSON body holds an OAuth `error` word, that word in brackets. No answer SHALL fail with `<service> did not answer`. No message SHALL hold a value of a file.
+A status the try `expect`s (default 200) SHALL prove the key with `<service> answers <status>`, where the service is the by-hand provider's `service` or the probe's name. Any other status SHALL fail with the same words and, where the answer's JSON body holds an OAuth `error` word, that word in brackets, a known key's shape in it printed as `[key]`. No answer SHALL fail with `<service> did not answer`. No message SHALL hold a value of a file.
 
 #### Scenario: A refused token
 - **WHEN** `keyrotator check envs` tries the probe `Vendor API` and the service answers `401` with the body `{"error": "invalid_client"}`
@@ -203,6 +227,10 @@ A status the try `expect`s (default 200) SHALL prove the key with `<service> ans
 - **WHEN** the same probe's service answers `200`
 - **THEN** a line of its output holds `ok      Vendor API: Vendor API answers 200`
 
+#### Scenario: A key's shape in the error
+- **WHEN** the service of the http try of `keys.vendor`, whose by-hand provider's `service` is `Vendor API`, answers `400` with the body `{"error": "<a generated string with the shape of an OpenRouter key>"}`
+- **THEN** the try fails with `Vendor API answers 400 ([key])`, and the generated string is in no part of the failure
+
 ### Requirement: The OpenRouter try
 A try `type = "openrouter"` SHALL try an OpenRouter key by the key alone, as the key tool's `try_openrouter` did, under the role `key` unless `role` names another, and SHALL refuse a key OpenRouter takes for a management key.
 
@@ -211,30 +239,30 @@ A try `type = "openrouter"` SHALL try an OpenRouter key by the key alone, as the
 - **THEN** `keyrotator check envs` prints `ok` for `OpenRouter key` with `OpenRouter takes it`
 
 ### Requirement: A table may name Python of the repository
-`type = "python"` with `ref = "<module>:<name>"` and optional `args` SHALL name a provider, a store or a try written in the repository, imported with the root first on the import path. A provider or a store SHALL be imported when the table loads; a try SHALL be imported when a step first calls it, so `targets`, `envs` and `lint` import no try. A `ref` of another form SHALL be a table error.
+`type = "python"` with `ref = "<module>:<name>"` and optional `args` SHALL name a provider, a store or a try written in the repository, imported with the root first on the import path. A provider or a store SHALL be imported when the table is built into a Config, a try when a step first calls it; `lint`, which works from the table alone, SHALL import none. A `ref` of another form SHALL be a table error.
 
 #### Scenario: A command that does not use it
-- **WHEN** a key's try is `{ type = "python", ref = "scripts.key_tries:try_client", role = "key" }`, no such module exists, and `keyrotator targets` runs
+- **WHEN** a key's try is `{ type = "python", ref = "repo_tries:try_client", role = "key" }`, no such module exists, and `keyrotator targets` runs
 - **THEN** it prints the table's targets, and the exit status is 0
 
 #### Scenario: A malformed reference
-- **WHEN** a try has `ref = "scripts/key_tries.py"`
+- **WHEN** a try has `ref = "tries/repo_tries.py"`
 - **THEN** the table does not load, and the line names the try's `ref`
 
 ### Requirement: Python that cannot be imported fails with one line
-Where the module of a `ref` cannot be imported, as under `uvx`, a provider or a store SHALL stop the command as an error of the table, and a try SHALL fail the check of its entry, each with one line naming the `ref` and its path in the table and saying to run `uv run keyrotator` in the repository's environment. A module without the name, or an object without the methods of its section's protocol, SHALL fail with one line naming the `ref`.
+Where the module of a `ref` cannot be imported, as under `uvx`, a provider or a store SHALL stop the command and a try SHALL fail the check of its entry, each with one line `<path>: names <ref>, which this environment cannot import` that says to run `uv run keyrotator` in the repository's environment. A module without the name, or an object without the methods of its section's protocol, SHALL fail with one line naming the `ref`.
 
 #### Scenario: A try under uvx
-- **WHEN** `keyrotator check client` runs where `scripts.key_tries` cannot be imported
-- **THEN** the check of `client` fails with a line naming `scripts.key_tries:try_client`, `keys.client.try` and `uv run keyrotator`, and the exit status is 1
+- **WHEN** `keyrotator check client` runs where `repo_tries` cannot be imported
+- **THEN** the check of `client` fails with a line holding `keys.client.try: names repo_tries:try_client` and `uv run keyrotator`, and the exit status is 1
 
 #### Scenario: A store under uvx
-- **WHEN** the store of `places.app` is `{ type = "python", ref = "scripts.stores:AppStore" }`, that module cannot be imported, and `keyrotator envs` runs
-- **THEN** stderr holds one line naming `scripts.stores:AppStore`, `places.app.store` and `uv run keyrotator`, and the exit status is 1
+- **WHEN** the store of `places.app` is `{ type = "python", ref = "repo_stores:AppStore" }`, that module cannot be imported, and `keyrotator envs` runs
+- **THEN** stderr holds one line beginning `keyrotator: keyrotator.toml: places.app.store: names repo_stores:AppStore, which this environment cannot import` that names `uv run keyrotator`, and the exit status is 1
 
 #### Scenario: A name the module lacks
-- **WHEN** the module under the root exists and has no `try_client`
-- **THEN** the check of `client` fails with a line naming `scripts.key_tries:try_client` and the missing name
+- **WHEN** `repo_tries.py` exists under the root and has no `try_client`
+- **THEN** the check of `client` fails with a line naming `repo_tries:try_client` and the missing name
 
 ### Requirement: Connections and guardrails
 A connection `type = "openrouter"` SHALL take the `workspace` and the `keychain` item (`service`, `account`) its management key is read from. `[guardrails.<name>]` SHALL take `name`, `monthly_usd` (a positive integer), `models` (at least one, none twice) and `called_in` (paths or globs under the root, none naming a file whose name begins with `.env` or the ledger).
@@ -273,20 +301,28 @@ The table SHALL not load where one of its strings has the shape of a known key, 
 - **WHEN** a try has `form = { password = "{password}" }` and `password` is one of its key's `needs`
 - **THEN** the table loads
 
-### Requirement: Every type is chosen from the built-ins
-A provider, store, try and connection SHALL each be chosen by its `type` from the built-ins: `by-hand`, `made-here`, `openrouter` and `python` for a provider; `github` and `python` for a store; `http`, `openrouter` and `python` for a try; `openrouter` for a connection. A `type` no built-in has SHALL be an error at the entry that names the known types.
+### Requirement: A type is chosen among the registered types
+A provider, a store, a try and a connection SHALL each be chosen by its `type` among the types registered for its section, every registered type being a requirement of its own in this capability. A `type` no registered type of its section has SHALL be an error at the entry that names the registered types of that section.
 
-#### Scenario: A store of no built-in type
+#### Scenario: A store of no registered type
 - **WHEN** the store of `places.github-ci` has `type = "vault"`
-- **THEN** the table does not load, and the line names `places.github-ci.store` and the types `github` and `python`
+- **THEN** the table does not load, and the line names `places.github-ci.store` and the registered store types, `github` and `python` among them
 
 ### Requirement: The table becomes the Config
-A table that loads SHALL become one `Config` holding the root, the settings, and the places, keys, probes, connections, stand-ins, patterns and environment of the table in the table's order. The same table and root SHALL always load into an equal `Config`.
+A table that loads SHALL become one Config holding the root, the settings, and the places, keys, probes, connections, stand-ins, patterns and environment of the table, in the table's order. All GitHub stores of a table SHALL share one `gh`, and all its keys made by hand one memo of tries, so the repository is looked up and a sign-in tried once a run.
 
 #### Scenario: The order of the table
-- **WHEN** the table lists the places `local-test`, `github-ci`, `github-cd` and `github-pr-review` in that order and `keyrotator envs` runs
+- **WHEN** the table lists the places `local-test`, `github-ci`, `github-cd` and `github-pr-review` in that order and `envs` runs on its Config
 - **THEN** it prints them in that order
 
+#### Scenario: One sign-in for two keys
+- **WHEN** the by-hand keys `client-password` and `client-secret` have the same POST try and differ only in `role`, and `keyrotator check client` runs at a terminal
+- **THEN** the service is asked once, and both keys are recorded
+
+#### Scenario: One repository for every store
+- **WHEN** `keyrotator push vendor` sets the key in the stores of `github-ci` and `github-cd` after two yeses
+- **THEN** `gh repo view` was run once
+
 #### Scenario: A table equal to the one written in Python
-- **WHEN** the neutral copy of leikom-sdk's table is loaded from `tests/unit/fixtures/tables/example-sdk.toml`
-- **THEN** its `Config` equals the one the same table builds in Python with the model's constructors
+- **WHEN** the neutral copy of leikom-sdk's table is loaded from `tests/unit/fixtures/tables/example-sdk.toml`, and the same table is built with the model's constructors around the same seams and the `gh` and memo of tries the loaded Config holds
+- **THEN** the two Configs are equal
