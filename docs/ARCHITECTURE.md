@@ -57,7 +57,7 @@ file rewritten in its template's layout), `guardrails` (OpenRouter's guardrails 
 keyrotator/
 ├── __init__.py        public API: Config, the model, the protocols, Failure, __version__
 ├── cli.py             `keyrotator <command> [words] [--flags]`: finds and loads the table, runs a command
-├── model.py           Place, Key, Target, Held, IssuedKey, Probe, Guardrail, Plan, Config (frozen dataclasses)
+├── model.py           Place, Key, Target, Held, IssuedKey, Probe, Plan, Config, the Provider/Store/Connection protocols
 ├── table.py           keyrotator.toml -> Config: Pydantic models of the table, references to Python (§5.4)
 ├── files.py           value files: read (python-dotenv), templates, write one variable, align, mode 600, atomic
 ├── ledger.py          .env.keys.json: stages, digests, migration from the key tool's format
@@ -96,6 +96,11 @@ Carried over from the key tool's `key_tool.py` unchanged in meaning; only the mo
 - `Key(name, base, provider, targets)`, `Place(name, file, store=None, template="")`, `Probe(name, attempt, uses, also)`.
 - `Config(root, places, keys, probes, connections, stand_ins, not_tried, environment, settings)`: everything a
   step reads. **No module global holds state**: every step takes the `Config`, so two tables can run in one test.
+- The three seams of TESTING §1 reach the parts that call out through their constructors, never through a global or
+  a patch: a `Runner` (processes, with the Config's environment and extra paths), a `GitHubCli(run)` shared per
+  table, an `ask` with an `opener` keyword for HTTP (`OpenRouterKey(ask=…)`), and a `Keychain` behind the
+  keychain connection. What a run remembers (keys tried, the repository `gh` names, a management key read once)
+  lives in those objects, one per table.
 
 Settings with their defaults: `max_age_days = 90`, `expiry_warning_days = 14`, `templates = "env.examples"`,
 `ledger = ".env.keys.json"`, `extra_paths = []` (added to `PATH` for the tools it runs).
@@ -203,8 +208,11 @@ counterpart, the name stays ours.
 | `holds(variable, secret, since) -> str \| None` | `holds` | — | whether the store holds the value, or a value set after `since` where it cannot be read |
 | `label`, `restarts`, `production`, `copies()`, `restart()`, `holders(lines, seen)`, `plan()`, `apply()` | same | — | naming, the restart, the copies of a store, runs older than a change, `update`'s whole-file sync |
 
-**Connection** (Infisical: app connection): `validate_credentials() -> str` proves the management credential before a
-step uses it; `secret()` reads it from the keychain through keyring and never shows it.
+**Connection** (Infisical: app connection): `secret()` reads the management credential (keychain through keyring,
+or a key of the table) and never shows it. Its protocol is in `model.py`, its implementations in `connections.py`.
+
+01 ports only the operations the key tool has. `remove_secrets` (a store) and `validate_credentials()` (a
+connection) are added by the first change whose step calls them, as a MODIFIED requirement of `core/model`.
 
 ## 7. Rotation stages and the ledger
 
@@ -265,7 +273,7 @@ HTTP rules), PyGithub/githubkit (would need a token and libsodium for what `gh` 
 - A repository without Python runs `uvx --from git+https://github.com/maxhoheiser/keyrotator@vX.Y.Z keyrotator <command>`.
 - A Python repository adds `keyrotator @ git+https://github.com/maxhoheiser/keyrotator@vX.Y.Z` to its dev group and
   runs `uv run keyrotator`; only there can the table name Python (§5.4).
-- Every repository pins one tag; Dependabot does not follow git tags, so a bump is a pull request of its own.
+- Every repository pins one tag; moving to a newer tag is a pull request of its own.
 - A `!` in a merged title bumps the major version once `v0.1.0` exists; before that no `!` reaches `main`.
 
 ## 11. Consumers and adoption
@@ -292,7 +300,7 @@ CI runs `keyrotator lint`; its `test_key_tries.py` stays where it tests its own 
 | OQ-3 | A policy edited in the dashboard is a copy the guardrail API no longer shows (VENDOR-FACTS §6). Does `check` compare the policies of a key whose assignment says `managed_by: policies`, or refuse it with a pointer? | 09 | decided in 09's design; probed in the live suite |
 | OQ-4 | Can a Railway token be issued and revoked through the public API, and by which token? | 07 | VENDOR-FACTS §3; if not, `RAILWAY_TOKEN` is a `by-hand` key and only the store is built |
 | OQ-5 | Which OpenRouter workspace and management key keyrotator's own review key lives in | 11 | the owner (🖐) |
-| OQ-6 | `gh secret set` trims the trailing line break of stdin (VENDOR-FACTS §7), so a PEM value in a GitHub secret lacks the final newline its value file holds. Does any consumer need it? | 03 | the post SDK's integration suite reads its certificate from such a secret; checked in its adoption change, documented in ADOPTING.md |
+| OQ-6 | `gh secret set` trims the trailing line break of stdin (VENDOR-FACTS §7), so a PEM value in a GitHub secret lacks the final newline its value file holds. Does any consumer need it? | none (a documented limit) | the post SDK's integration suite reads its certificate from such a secret; checked in its adoption change, documented in ADOPTING.md |
 | OQ-7 | Scalingo token creation needs `X-Authorization-OTP` when the account has 2FA (VENDOR-FACTS §4): ask for the code on the terminal, or leave the Scalingo token by hand? | 06 | the owner, while 06 is planned in detail |
 
 ## 13. Decision log

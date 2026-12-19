@@ -9,8 +9,11 @@
   boundary with a **fake that implements the same protocol** (a `Provider`, a `Store`, a `Connection`) or with a fake
   of one of the three seams keyrotator calls out through: `safety.run` (processes: `gh`, `gcloud`), `safety.ask`
   (HTTP) and `connections.Keychain`. The key tool's tests already work this way; they are ported, not rewritten.
-- A test never reads a file outside its `tmp_path`, never reads `.env*` or a ledger of the checkout, and never
-  calls a network host.
+- A unit test never reads a file outside its `tmp_path`, never reads `.env*` or a ledger of the checkout, and never
+  calls a network host (a connection to a closed loopback port, to prove a library's refusal path, is no host). The
+  live suite (§3) is the one exception: it reads the sandbox values of `.env.live`.
+- A harness test of the repository's own configuration (`test_ci_workflows.py`, `test_own_keys.py`) reads its tracked
+  files and runs `git`, `make -n` and keyrotator's `lint` and `targets`, which read no value; never a value file.
 - A vendor answer a fake returns is copied from the vendor's documented example or a recorded answer of a sandbox,
   sanitised, and names its source (`# VENDOR-FACTS §Railway, variables query`); never invented.
 
@@ -31,8 +34,9 @@
 
 ## 3. Live suite (on demand)
 
-- Runs only by hand: `make test-live` on the owner's Mac, or the `live` workflow by `workflow_dispatch`, which reads
-  its credentials from the GitHub environment `live`. Never on a pull request or a schedule.
+- Runs only by hand: `make test-live` on the owner's Mac, which reads the sandbox values from the environment or from
+  `.env.live` of the running checkout (sandbox values only, never a consumer's), or the `live` workflow by
+  `workflow_dispatch`, which reads them from the GitHub environment `live`. Never on a pull request or a schedule.
 - Targets sandboxes only, each named in `env.examples/env.example.live`: the repository `maxhoheiser/keyrotator-sandbox`
   (GitHub store), an OpenRouter workspace of its own under a guardrail of 1 USD a month, a Deploybase project, a
   Railway project and a Scalingo app made for it. A sandbox holds nothing anyone else uses.
