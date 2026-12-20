@@ -8,15 +8,16 @@ See proposal.md, Why. What exists today, read in this repository:
 | The models they call | `review.yml` line 108: `z-ai/glm-5.3` (`/review`), `anthropic/claude-fable-5.2` (`/review-complex`); `.pr_agent.toml`: `openrouter/anthropic/claude-haiku-5.5`, fallback `openrouter/anthropic/claude-sonnet-5.5` | four models |
 | Templates | `env.examples/env.example.github.pr-review` (`# secret` `OPENROUTER_KEY`), `env.examples/env.example.github.repository` (`# variable` `#RELEASES_ENABLED=true`, read by `cd.yml`) | two stores |
 | Ignored files | `.gitignore`: `.env*` (templates excepted), `.env.keys.json`, `keyrotator.local.toml` | value files, ledger |
-| Required checks | `tests/unit/test_ci_workflows.py` `REQUIRED_CHECKS`: six names, every job of `ci.yml` but `Changes` | the `main` ruleset |
+| Required checks | `tests/unit/test_ci_workflows.py` `REQUIRED_CHECKS`: seven names once 00 has added `Dependency Audit`, every job of `ci.yml` but `Changes` | the `main` ruleset |
 | Model ids outside the settings | `review.yml` lines 9–10 (header comment, bare ids); `.pr_agent.toml` line 9 (comment `openrouter/<provider>/<model-id>`) and line 15 (`no_temperature_models`, bare) | text lint reads too (D3) |
 
 What 02 delivers and this change uses unchanged:
 
 - `keyrotator.toml` with settings, places, keys, connections and guardrails (ARCHITECTURE §5, 02's `core/table`),
   read by `table.parse(text) -> Table` and built by `table.build(table, root, seams) -> Config`. `table.Seams` is a
-  frozen dataclass of three required fields and no default, `runner`, `ask` and `keychain`; the real ones are made by
-  `cli.main(argv=None, *, seams=None)` alone, and every test hands in fakes (02 Decision 6). `settings.name` has no
+  frozen dataclass of four required fields and no default, `runner`, `ask`, `keychain` and `clock`; the real ones are
+  made by `cli.console`, the console script's entry, alone, which calls `cli.main(argv, *, seams)`, and every test hands
+  in fakes (02 Decision 6). `settings.name` has no
   default, and a table with a guardrail must give it (`core/table` "Settings take their defaults", scenario "A
   guardrail without the repository's name").
 - Two roots. Every command but `lint` reads the main checkout (`core/table` "The table of the steps is found at the
@@ -232,11 +233,11 @@ Makefile therefore sets neither `KEYROTATOR_ROOT` nor `KEYROTATOR_CONFIG` for li
 ### D8. A required job `Key Table` that always runs (`ci.yml`; `tests/unit/test_ci_workflows.py`)
 
 A job of its own, named for what it proves: checkout, Python, `astral-sh/setup-uv` at the hash every workflow uses,
-`uv sync --frozen --group dev`, `uv run keyrotator lint`. No `needs` and no `if`, as `Ruff Lint`, `Mypy`, `OpenSpec`
-and `Pre-commit`: it is cheap, and a check that skips must still report. It reads no secret, so it names no environment.
+`uv sync --frozen --group dev`, `uv run keyrotator lint`. No `needs` and no `if`, as `Ruff Lint`, `Mypy`, `OpenSpec`,
+`Pre-commit` and 00's `Dependency Audit`: it is cheap, and a check that skips must still report. It reads no secret, so it names no environment.
 In CI the checkout is its own working tree, so lint reads what the pull request holds. `REQUIRED_CHECKS` gains
-`Key Table`, `ALWAYS_RUN_JOBS` gains `key-table`, the stand-in CI run of the proof tests lists it, and `ci.yml`'s header
-comment and `docs/WORKFLOW.md` say seven required checks. The owner adds `Key Table` to the `main` ruleset after this
+`Key Table` after `Dependency Audit`, `ALWAYS_RUN_JOBS` gains `key-table`, the stand-in CI run of the proof tests lists
+it, and `ci.yml`'s header comment and `docs/WORKFLOW.md` say eight required checks. The owner adds `Key Table` to the `main` ruleset after this
 change merges (🖐 4.1): added earlier, every open pull request without the job would wait for it.
 
 - *Rejected:* a step in `Ruff Lint`. No ruleset change would be needed, but the check's name would hide what failed.
@@ -260,12 +261,13 @@ planning pull request; the implementation leaves `docs/TESTING.md` alone), with 
   explicit environment: `PATH`, `HOME` under `tmp_path` and the isolated git configuration `git_env` builds in
   `test_ci_workflows.py` (`GIT_CONFIG_GLOBAL` the null device, `GIT_CONFIG_NOSYSTEM=1`), standard input the null
   device, `cwd` the tree under test. So no `KEYROTATOR_*` of the caller's shell and no global excludes file reaches
-  it, and it runs exactly what `make lint` and `Key Table` run. The console script's `cli.main(seams=None)` makes the
-  real `Seams`; lint calls only their `runner({}, ())`, for `git rev-parse --show-toplevel` and `git check-ignore`, and
+  it, and it runs exactly what `make lint` and `Key Table` run. The console script's `cli.console` makes the real
+  `Seams`; lint calls only their `runner({}, ())`, for `git rev-parse --show-toplevel` and `git check-ignore`, and
   never builds the table, so the keychain seam is never called (02 Decisions 6 and 11).
 - **targets** runs in the test's own process through `cli.main(["targets", "openrouter"], seams=seams)`, with 02's
-  `seams` fixture of `tests/unit/conftest.py`: a `table.Seams` of its three required fields, each a fake (a `runner`
-  answering one fake that records every call, an `ask`, a `keychain` answering a fake `Keychain`). `KEYROTATOR_ROOT`
+  `seams` fixture of `tests/unit/conftest.py`: a `table.Seams` of its four required fields, each a fake (a `runner`
+  answering one fake that records every call, an `ask`, a `keychain` answering a fake `Keychain`, and the fake clock of
+  `tests/unit/keytable.py`). `KEYROTATOR_ROOT`
   is set to `REPO` and `KEYROTATOR_CONFIG` removed with `monkeypatch.setenv` and `delenv`, which patch nothing of the
   package; stdout is read with `capsys`, and the fake recorded no process: no `git`, since `KEYROTATOR_ROOT` names the
   root (`core/table`, scenario "The root named"), and no `gh`. `targets` builds the Config, and `build` calls

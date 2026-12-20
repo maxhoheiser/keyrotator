@@ -1,6 +1,6 @@
 # Tasks
 
-Every task needs 01 and 02 on `main`. 02's `core/lint` requirement "lint reads the working tree it runs in" (scenario
+Every task needs 00, 01 and 02 on `main`. 02's `core/lint` requirement "lint reads the working tree it runs in" (scenario
 "lint in a worktree reads the worktree's table") is what lets `make lint` and `test_the_repository_passes_its_own_lint`
 read a worktree's own table (design.md D7). An agent runs only `keyrotator lint`, `targets` and `envs`, which read
 no value file; every other command is the owner's, in the main checkout, and appears only in a 🖐 task. The pull
@@ -9,7 +9,8 @@ and `uv run pre-commit run --all-files` where a workflow changes. Every test of 
 the marker `unit`, parses the table from
 `REPO / "keyrotator.toml"` with `REPO = Path(__file__).resolve().parents[2]`, never through discovery, and runs
 keyrotator, `git` and `make` as design.md D9 says (TESTING §1, harness tests): `lint` as the console script, `targets`
-through `cli.main` with 02's `seams` fixture, whose `table.Seams` has its three required fields; none reads a value
+through `cli.main` with 02's `seams` fixture, whose `table.Seams` has its four required fields (`runner`, `ask`,
+`keychain`, `clock`); none reads a value
 file or the ledger, and none patches the package.
 
 Order: 1.1 answers OQ-5. 2.2 needs its names, and 2.3, 3.1, 3.2 and 5.1 need 2.2's table, so all five are
@@ -69,7 +70,8 @@ Order: 1.1 answers OQ-5. 2.2 needs its names, and 2.3, 3.1, 3.2 and 5.1 need 2.2
 
 - [ ] 3.1 **Blocked:** OQ-5, through 2.2 (`make lint` reads 2.2's table). Add to the `Makefile` the targets of design.md
       D6 with a comment block naming each in one line (after post-dualezustellung-sdk's), every one in `.PHONY`; `lint`
-      runs `$(KEYROTATOR) lint` after ruff and mypy with no variable assignment, and `format` does not. Add to
+      runs `$(KEYROTATOR) lint` after the three commands 00 gives it (`ruff check .`, `ruff format --check .`, mypy)
+      with no variable assignment, and `format` does not. Add to
       `tests/unit/test_own_keys.py`, each reading `make -n` output with runs of spaces collapsed and trailing spaces
       dropped: `test_a_key_target_runs_its_command`, parametrized over the eleven `keys-*` rows of design.md D6's table
       (the command and the exact line it prints, `keys-guardrails` and `keys-lint` with `keys=openrouter force=1`
@@ -78,11 +80,11 @@ Order: 1.1 answers OQ-5. 2.2 needs its names, and 2.3, 3.1, 3.2 and 5.1 need 2.2
       `make -n lint` is exactly `uv run --python 3.13 keyrotator lint`.
       Verify: `uv run pytest tests/unit/test_own_keys.py -q`; `make lint` passes in the worktree.
 - [ ] 3.2 **Blocked:** OQ-5, through 2.2 (the job fails CI without the table). Add the job `key-table`, named
-      `Key Table`, to `.github/workflows/ci.yml` as design.md D8 says, and rewrite the header comment for seven required
-      checks. In `tests/unit/test_ci_workflows.py`: `REQUIRED_CHECKS` gains `Key Table`, `ALWAYS_RUN_JOBS` gains
-      `key-table`, `ci_run` lists `Key Table=success`, and
+      `Key Table`, to `.github/workflows/ci.yml` as design.md D8 says, and rewrite the header comment for eight required
+      checks. In `tests/unit/test_ci_workflows.py`: `REQUIRED_CHECKS` gains `Key Table` after `Dependency Audit`,
+      `ALWAYS_RUN_JOBS` gains `key-table`, the comment above them says eight, `ci_run` lists `Key Table=success`, and
       `test_the_key_table_job_runs_the_lint_and_reads_no_secret` pins its command, no `needs`, no `if`, no
-      `environment`, no `secrets.`. `docs/WORKFLOW.md` step 8 names the seven checks. Verify:
+      `environment`, no `secrets.`. `docs/WORKFLOW.md` step 8 names the eight checks. Verify:
       `uv run pytest tests/unit/test_ci_workflows.py -q`; `uv run pre-commit run --all-files` (actionlint and zizmor
       clean).
 - [ ] 3.3 Add an `AGENTS.md` section "Keys", adapted from post-dualezustellung-sdk's: the table and its places, the
@@ -102,8 +104,8 @@ Order: 1.1 answers OQ-5. 2.2 needs its names, and 2.3, 3.1, 3.2 and 5.1 need 2.2
 
 - [ ] 4.1 🖐 Add `Key Table` to the required status checks of the `main` ruleset once the merge's CI run produced it.
       Verify: `gh api repos/maxhoheiser/keyrotator/rules/branches/main --jq '.[] | select(.type ==
-      "required_status_checks") | .parameters.required_status_checks[].context'` lists `Key Table` (design.md, Vendor
-      calls).
+      "required_status_checks") | .parameters.required_status_checks[].context'` lists the eight checks, `Key Table`
+      among them (design.md, Vendor calls).
 - [ ] 4.2 🖐 In the main checkout on an up-to-date `main`: `make keys-align` where `.env.github.pr-review` is missing,
       `make keys-guardrails`, `make keys-rotate keys=openrouter force=1`, `make keys-check keys=openrouter`, `make
       keys-push keys=openrouter`, `make keys-verify keys=openrouter`. Verify: each ends with its line saying done.

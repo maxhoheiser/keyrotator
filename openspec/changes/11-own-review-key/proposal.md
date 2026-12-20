@@ -11,7 +11,8 @@ first table keyrotator runs for real, from TOML, before any consumer adopts it (
 
 Board step **11** (`11-own-review-key`, Linear **MAX-14** "11 · keyrotator's own review key", milestone **M2 Release**).
 It depends on **02** (MAX-6: the table, the command and lint, whose `core/lint` requirement "lint reads the working tree
-it runs in" gives `make lint` a worktree's own table) on `main`; it replaces the by-hand key of **MAX-4** and blocks
+it runs in" gives `make lint` a worktree's own table) and on **00** (MAX-18: `make lint`'s three commands and the
+required check `Dependency Audit`) on `main`; it replaces the by-hand key of **MAX-4** and blocks
 **10** (MAX-15, which adds the place `live` to this table) and **12** (MAX-16). ARCHITECTURE §12 **OQ-5**: the owner
 decided on 2026-12-19 that the review key lives in an OpenRouter workspace of keyrotator's own; making it, its
 management key and naming both stays the owner's (🖐 1.1).
@@ -30,7 +31,8 @@ management key and naming both stays the owner's (🖐 1.1).
   `keys-cycle`, `keys-align` with the words and flags of post-dualezustellung-sdk's targets (`keys=`, `force=1`,
   `overwrite=1`, `drop=1`); `keys-guardrails` and `keys-lint` without a word or flag; `update-envs`, `check-envs`,
   `github-env-pr-review` and `github-env-repository` (`env=`, `names=`); each `uv run keyrotator <command>`.
-  `make lint` also runs `keyrotator lint`, which checks the working tree it runs in, a dmux worktree included.
+  `make lint` also runs `keyrotator lint`, after 00's `ruff check`, `ruff format --check` and mypy; it checks the
+  working tree it runs in, a dmux worktree included.
 - CI: a job `Key Table` in `ci.yml` that runs `uv run keyrotator lint` on every pull request and push, reads no secret
   and always runs; `tests/unit/test_ci_workflows.py` counts it among the required checks. 🖐 The owner adds `Key Table`
   to the `main` ruleset's required checks.
@@ -46,8 +48,8 @@ management key and naming both stays the owner's (🖐 1.1).
   this change's planning pull request, and the implementation leaves the file alone.
 - `AGENTS.md` gains a "Keys" section adapted from post-dualezustellung-sdk's: the table, the review key and its
   guardrail, the management key in the login keychain, the targets, which commands an agent may run (`lint`, `targets`,
-  `envs`, which read no value) and which are the owner's, and the first-time steps. `docs/WORKFLOW.md` names seven
-  required checks.
+  `envs`, which read no value) and which are the owner's, and the first-time steps. `docs/WORKFLOW.md` names eight
+  required checks: 00's seven and `Key Table`.
 - 🖐 OQ-5: the owner makes keyrotator's workspace and its management key, stores the key in the keychain and names
   both; then sets up the key once: `make keys-guardrails`, `make keys-rotate keys=openrouter force=1`,
   `make keys-check`, `make keys-push`, `make keys-verify`, and deletes the hand-made key of MAX-4 at OpenRouter,
@@ -72,7 +74,7 @@ management key and naming both stays the owner's (🖐 1.1).
   is (both templates already name what the table needs).
 - External systems: none in CI or in a test: `keyrotator lint` reads the table, the templates, the workflows,
   `.pr_agent.toml` and the Makefile and asks `git check-ignore`, never a value; the tests start only `git`, `make -n`
-  and keyrotator's `lint`, and run `targets` in-process on fakes of 02's three seams. The owner's 🖐 steps reach
+  and keyrotator's `lint`, and run `targets` in-process on fakes of 02's four seams. The owner's 🖐 steps reach
   OpenRouter (`/api/v1/keys`, `/api/v1/guardrails`, `/api/v1/key`; VENDOR-FACTS §6), the GitHub environment `pr-review`
   through `gh` (§7), the `main` ruleset's rules through `gh api` (design.md, Vendor calls), the login keychain through
   keyring (ARCHITECTURE §9, OQ-2) and the value files of the main checkout.
