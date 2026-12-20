@@ -147,7 +147,7 @@ states is an open question, asked or probed, never guessed.
 make install         # uv venv + sync + editable install
 make prepare         # install + pre-commit hooks and their environments + git-secrets patterns
 make format          # ruff format + ruff check --fix + mypy
-make lint            # ruff check + mypy
+make lint            # ruff check + ruff format --check + mypy
 make lint-workflows  # actionlint + zizmor over .github/workflows/ (Pre-commit runs both on every PR)
 make specs           # scripts/validate_specs.py: openspec validate --all, strict, plus every review.md's record
 make test            # pytest tests/ -v

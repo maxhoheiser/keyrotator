@@ -174,6 +174,21 @@ def test_the_other_required_jobs_always_run(job_id: str) -> None:
     assert "if" not in job, f"{job_id} has the condition {job['if']!r}"
 
 
+@pytest.mark.parametrize(
+    ("job_id", "expected"),
+    [
+        ("lint", ["uv run ruff check .", "uv run ruff format --check ."]),
+        ("typecheck", ["uv run mypy keyrotator .claude/hooks/planner-guard.py"]),
+    ],
+)
+def test_the_lint_and_type_jobs_run_the_gate_commands(job_id: str, expected: list[str]) -> None:
+    """The two jobs run what `make lint` runs, in the environment uv.lock describes."""
+    runs = [commands(step) for step in steps("ci.yml", job_id)]
+    synced = runs.index(["uv sync --frozen --group dev"])
+
+    assert runs[synced + 1 :] == [[command] for command in expected], runs
+
+
 def test_the_pre_commit_job_runs_every_hook_and_checks_the_commits() -> None:
     """git-secrets prints the whole matching line, so it runs in a silent step of its own; every other hook runs with
     `--all-files`; and `pre-commit run` leaves out the commit-msg stage, so the commits get a check of their own."""

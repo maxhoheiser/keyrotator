@@ -92,10 +92,13 @@ disallow_untyped_defs = true
 disallow_incomplete_defs = true
 check_untyped_defs = true
 
+# ruff format is the one formatter. Markdown is prose: since ruff 0.16 a format run rewrites the Python blocks of a
+# Markdown file, which would change a planning document and void its review record (scripts/validate_specs.py).
+# extend-exclude keeps ruff's own default exclusions.
 [tool.ruff]
 line-length = 120
 target-version = "py313"
-exclude = ["docs"]
+extend-exclude = ["docs", "*.md"]
 
 # The families a key-handling package needs: a process, an opener, a weak hash or a hard-coded password (S), a print
 # outside the one output path (T20), a swallowed failure (BLE), a naive time (DTZ), a suppression without its code

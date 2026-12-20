@@ -17,9 +17,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 PYPROJECT = ROOT / "pyproject.toml"
+PRE_COMMIT_CONFIG = ROOT / ".pre-commit-config.yaml"
+LOCK = ROOT / "uv.lock"
+REQUIREMENT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*")
 
 FAMILIES = {
     "B",
@@ -75,6 +79,17 @@ def ruff() -> dict[str, Any]:
     return settings
 
 
+def requirements() -> list[str]:
+    """The names of every requirement of the project: its dependencies, its extras and its dependency groups."""
+    project = pyproject()
+    found = list(project["project"].get("dependencies", []))
+    for extra in project["project"].get("optional-dependencies", {}).values():
+        found += extra
+    for group in project.get("dependency-groups", {}).values():
+        found += [entry for entry in group if isinstance(entry, str)]
+    return [match.group(0).lower() for entry in found if (match := REQUIREMENT_NAME.match(entry))]
+
+
 def findings(source: str, file_name: str) -> set[str]:
     """The rule codes ruff reports for ``source`` read as ``file_name``, with the checkout's configuration."""
     result = subprocess.run(
@@ -121,6 +136,26 @@ def test_every_per_file_ignore_carries_its_reason() -> None:
 
     assert entries, "the per-file ignores hold no entry"
     assert not without_reason, f"per-file ignores without a comment line above them: {without_reason}"
+
+
+def test_ruff_is_the_only_formatter() -> None:
+    """Two formatters rewrite each other's output; black would also be a second tool and a second hook."""
+    config = yaml.safe_load(PRE_COMMIT_CONFIG.read_text(encoding="utf-8"))
+    hooks = [f"{hook['id']} {hook.get('entry', '')}" for repo in config["repos"] for hook in repo["hooks"]]
+    locked = {package["name"] for package in tomllib.loads(LOCK.read_text(encoding="utf-8"))["package"]}
+
+    assert [hook for hook in hooks if "black" in hook] == []
+    assert "black" not in pyproject()["tool"]
+    assert "black" not in requirements()
+    assert "black" not in locked
+
+
+def test_ruff_leaves_markdown_and_docs_alone() -> None:
+    """A format run over the Python blocks of a planning document changes its digest and voids its review."""
+    settings = ruff()
+
+    assert {"docs", "*.md"} <= set(settings["extend-exclude"])
+    assert "exclude" not in settings, "exclude replaces ruff's default exclusions: extend them instead"
 
 
 @pytest.mark.parametrize("code", PLANTED)

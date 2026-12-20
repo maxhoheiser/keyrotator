@@ -123,7 +123,7 @@ changes).
 
 ## 4. One formatter
 
-- [ ] 4.1 Chore: format with ruff only and leave prose alone (design.md Decision 7). `[tool.ruff]` replaces
+- [x] 4.1 Chore: format with ruff only and leave prose alone (design.md Decision 7). `[tool.ruff]` replaces
       `exclude = ["docs"]` by `extend-exclude = ["docs", "*.md"]`; `make lint` runs `ruff format --check .` between
       `ruff check .` and mypy; CI's `Ruff Lint` gains the step `Check formatting` running `uv run ruff format --check .`
       after `Run ruff`. Add to `tests/unit/test_code_rules.py` `test_ruff_is_the_only_formatter` (no hook id or entry of

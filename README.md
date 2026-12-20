@@ -39,7 +39,7 @@ replacement.
 
 ```bash
 make prepare    # venv, dependencies, editable install, pre-commit hooks, git-secrets patterns
-make lint       # ruff + mypy
+make lint       # ruff check, ruff format --check, mypy
 uv run pytest tests/unit -q
 make specs      # OpenSpec validation, strict
 ```

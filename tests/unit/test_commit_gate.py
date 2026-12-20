@@ -177,6 +177,21 @@ def test_every_target_the_documents_name_exists() -> None:
     assert phony and set(EXPECTED_TARGETS) <= set(phony.group(1).split()), "targets missing from .PHONY"
 
 
+def recipe_commands(target: str) -> list[str]:
+    """The commands of ``target``'s recipe, without the ``@uv run --python …`` prefix and the ``echo`` lines."""
+    prefix = "uv run --python $(PYTHON_VERSION) "
+    lines = [line.strip().removeprefix("@") for line in recipe(target).splitlines() if line.strip()]
+    return [line.removeprefix(prefix) for line in lines if not line.startswith("echo")]
+
+
+def test_lint_checks_the_rules_the_format_and_the_types() -> None:
+    """The dmux gate runs `make lint`, not the hooks: an unformatted file must fail there, not first in CI."""
+    mypy = "mypy keyrotator .claude/hooks/planner-guard.py"
+
+    assert recipe_commands("lint")[:3] == ["ruff check .", "ruff format --check .", mypy], recipe_commands("lint")
+    assert recipe_commands("format") == ["ruff format .", "ruff check --fix .", mypy], recipe_commands("format")
+
+
 def test_lint_workflows_runs_both_audits_and_is_no_ci_check() -> None:
     steps = recipe("lint-workflows")
 
