@@ -223,7 +223,7 @@ changes).
 
 ## 9. The gate
 
-- [ ] 9.1 Run `make lint`, `uv run pytest tests/unit -q` and `make specs`; all green. Run
+- [x] 9.1 Run `make lint`, `uv run pytest tests/unit -q` and `make specs`; all green. Run
       `uv run pre-commit run --all-files` and `uv run pytest tests/unit -q --cov=keyrotator`; both green.
       Verify: the five commands exit 0.
 
