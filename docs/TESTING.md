@@ -13,9 +13,10 @@
   calls a network host (a connection to a closed loopback port, to prove a library's refusal path, is no host). The
   live suite (§3) is the one exception: it reads the sandbox values of `.env.live`.
 - A harness test of the repository's own configuration (`test_ci_workflows.py`, `test_commit_gate.py`,
-  `test_classify_changes.py`, `test_repo_rules.py`, `test_own_keys.py`) reads its tracked files and runs `git`,
-  `bash` on a tracked script or hook (first putting a stand-in it writes on `PATH` where the script calls a tool),
-  `make -n` and keyrotator's `lint` and `targets`, which read no value; never a value file.
+  `test_classify_changes.py`, `test_repo_rules.py`, `test_code_rules.py`, `test_own_keys.py`) reads its tracked files
+  and runs `git`, `bash` on a tracked script or hook (first putting a stand-in it writes on `PATH` where the script
+  calls a tool), `ruff` on a source the test writes, `make -n` and keyrotator's `lint` and `targets`, which read no
+  value; never a value file.
 - A vendor answer a fake returns is copied from the vendor's documented example or a recorded answer of a sandbox,
   sanitised, and names its source (`# VENDOR-FACTS §Railway, variables query`); never invented.
 

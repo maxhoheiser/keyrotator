@@ -111,7 +111,7 @@ def test_the_dmux_merge_hook_refuses() -> None:
 def test_value_files_the_ledger_and_key_files_are_ignored(repo: Path) -> None:
     answers = {path: git(repo, "check-ignore", "-q", path).returncode for path in IGNORED + NOT_IGNORED}
 
-    assert answers == {path: 0 for path in IGNORED} | {path: 1 for path in NOT_IGNORED}, answers
+    assert answers == dict.fromkeys(IGNORED, 0) | dict.fromkeys(NOT_IGNORED, 1), answers
 
 
 def test_the_git_secrets_patterns_are_registered_once(repo: Path, tmp_path: Path) -> None:

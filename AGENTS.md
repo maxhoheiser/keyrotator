@@ -97,6 +97,7 @@ keyrotator/
 tests/unit/           # credential-free: the harness tests today, the package's tests as they arrive
 ├── test_package.py         # the package: __version__
 ├── test_repo_rules.py      # harness: the session settings, the dmux merge hook, .gitignore, the PR template
+├── test_code_rules.py      # harness: the ruff families and their per-file ignores
 ├── test_commit_gate.py     # harness: the pre-commit hooks, the make targets, the commit scheme
 ├── test_ci_workflows.py    # harness: the workflows, the required checks, CD's proof and tag steps
 ├── test_classify_changes.py  # harness: the docs-only classifier
@@ -326,3 +327,8 @@ Every piece of text that reaches GitHub goes through a **file**, never through a
 - **Docstrings** on every public name of the package, in the Google layout (ruff's `D` rules; `D105` and `D107`
   ignored; tests, scripts and hooks exempt). A docstring says what the signature cannot.
 - **No private attribute of a library** in the package. **No `print()`** outside the CLI's one output path.
+- **The rules are ruff's, not a reader's**: `pyproject.toml` selects the families a key-handling package needs
+  (`S` a process or an opener, `T20` a print, `BLE` a swallowed failure, `DTZ` a naive time, `PGH` a suppression
+  without its code, and bugs and dead weight). An exception is a per-file ignore under a comment line giving its
+  reason, or one `# noqa: <code>` with its reason in the comment line above. `tests/unit/test_code_rules.py` fails
+  on a per-file ignore without its comment, and `PGH004` refuses a `noqa` that names no code.

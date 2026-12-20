@@ -99,7 +99,7 @@ changes).
       (`run_step`) and `tests/unit/test_classify_changes.py` that read the exit code themselves, and
       `next(iter(bump_map))` in `tests/unit/test_commit_gate.py`.
       Verify: `uv run ruff check . --select PLW1510,RUF015` prints `All checks passed!`; the gate passes.
-- [ ] 3.2 Chore: widen the ruff rule set (design.md Decisions 2 to 4). In `pyproject.toml`: `select` the twenty
+- [x] 3.2 Chore: widen the ruff rule set (design.md Decisions 2 to 4). In `pyproject.toml`: `select` the twenty
       prefixes of Decision 2; `ignore = ["D105", "D107", "PT018"]` with a comment above it giving the reasons; the four
       per-file ignores of Decision 4, each after its comment line. Add `tests/unit/test_code_rules.py` with
       `test_ruff_selects_the_families` (tomllib: `select` as a set equals the twenty, `ignore` equals the three,

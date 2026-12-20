@@ -1,0 +1,135 @@
+"""The code rules of ``pyproject.toml``: the ruff families, their exceptions and where they hold.
+
+Each assertion guards a rule nobody reads again once it is configured: a family dropped from ``select`` stops checking
+the package without a word; a per-file ignore without its reason is an exception nobody can judge; a print, a process
+or a blind ``except`` in the package is the path a key leaks by. The planted findings run ruff on a short source the
+test writes, read from standard input under a file name inside the package or the tests, so ruff applies the
+per-file ignores of that path and nothing is written to the checkout.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+PYPROJECT = ROOT / "pyproject.toml"
+
+FAMILIES = {
+    "B",
+    "BLE",
+    "C4",
+    "D",
+    "DTZ",
+    "E",
+    "F",
+    "I",
+    "PGH",
+    "PLC",
+    "PLE",
+    "PLW",
+    "PT",
+    "RUF",
+    "S",
+    "SIM",
+    "T20",
+    "TID",
+    "UP",
+    "W",
+}
+IGNORED_EVERYWHERE = ["D105", "D107", "PT018"]
+
+PROCESS = """import subprocess
+
+
+def run(args: list[str]) -> None:
+    subprocess.run(["git", *args], check=True)
+"""
+PLANTED = {
+    "S603": PROCESS,
+    "T201": 'print("a line")\n',
+    "BLE001": """def read(path: str) -> str:
+    try:
+        with open(path, encoding="utf-8") as file:
+            return file.read()
+    except Exception:
+        return ""
+""",
+    "DTZ005": "import datetime\n\nNOW = datetime.datetime.now()\n",
+    "PGH004": "VALUE = 1  # noqa\n",
+}
+
+
+def pyproject() -> dict[str, Any]:
+    return tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
+
+
+def ruff() -> dict[str, Any]:
+    settings: dict[str, Any] = pyproject()["tool"]["ruff"]
+    return settings
+
+
+def findings(source: str, file_name: str) -> set[str]:
+    """The rule codes ruff reports for ``source`` read as ``file_name``, with the checkout's configuration."""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "ruff",
+            "check",
+            "--no-cache",
+            "--output-format",
+            "concise",
+            "--stdin-filename",
+            file_name,
+            "-",
+        ],
+        cwd=ROOT,
+        input=source,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode in (0, 1), result.stderr
+    return set(re.findall(rf"^{re.escape(file_name)}:\d+:\d+: ([A-Z]+[0-9]+) ", result.stdout, re.MULTILINE))
+
+
+def test_ruff_selects_the_families() -> None:
+    settings = ruff()
+
+    assert set(settings["lint"]["select"]) == FAMILIES
+    assert settings["lint"]["ignore"] == IGNORED_EVERYWHERE
+    assert settings["line-length"] == 120
+    assert settings["target-version"] == "py313"
+
+
+def test_every_per_file_ignore_carries_its_reason() -> None:
+    """tomllib drops comments, so the table is read as text: every entry follows a comment line."""
+    text = PYPROJECT.read_text(encoding="utf-8")
+    table = re.search(r"^\[tool\.ruff\.lint\.per-file-ignores\]\n(.*?)(?=^\[|\Z)", text, re.MULTILINE | re.DOTALL)
+    assert table, "pyproject.toml has no [tool.ruff.lint.per-file-ignores]"
+    lines = table.group(1).splitlines()
+
+    entries = [(number, line) for number, line in enumerate(lines) if line.strip() and not line.startswith("#")]
+    without_reason = [line for number, line in entries if number == 0 or not lines[number - 1].startswith("#")]
+
+    assert entries, "the per-file ignores hold no entry"
+    assert not without_reason, f"per-file ignores without a comment line above them: {without_reason}"
+
+
+@pytest.mark.parametrize("code", PLANTED)
+def test_a_planted_finding_fails_in_the_package(code: str) -> None:
+    assert code in findings(PLANTED[code], "keyrotator/_planted.py")
+
+
+def test_the_tests_may_assert_and_start_processes_but_not_print() -> None:
+    source = PROCESS + "\n\ndef test_it() -> None:\n    assert run\n"
+
+    assert findings(source, "tests/unit/_planted.py") & {"S101", "S603", "S607"} == set()
+    assert "T201" in findings('print("a line")\n', "tests/unit/_planted.py")

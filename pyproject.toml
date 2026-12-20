@@ -97,15 +97,32 @@ line-length = 120
 target-version = "py313"
 exclude = ["docs"]
 
+# The families a key-handling package needs: a process, an opener, a weak hash or a hard-coded password (S), a print
+# outside the one output path (T20), a swallowed failure (BLE), a naive time (DTZ), a suppression without its code
+# (PGH), and bugs and dead weight with few false positives. Named families, never "ALL": a ruff release adds no rule
+# to the gate unannounced.
 [tool.ruff.lint]
-select = ["D", "E", "F", "I", "W", "TID", "PLC0415", "UP007", "UP045"]
-ignore = ["D105", "D107"]
+select = [
+    "B", "BLE", "C4", "D", "DTZ", "E", "F", "I", "PGH", "PLC",
+    "PLE", "PLW", "PT", "RUF", "S", "SIM", "T20", "TID", "UP", "W",
+]
+# D105 and D107: a magic method and __init__ need no docstring of their own. PT018: the key tool's ported tests keep
+# their composite assertions as written, at the cost of a less precise failure message.
+ignore = ["D105", "D107", "PT018"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
+# Every entry follows a comment line with its reason (tests/unit/test_code_rules.py).
 [tool.ruff.lint.per-file-ignores]
+# Docstrings are the package's: tests, scripts and hooks need none.
 "!keyrotator/**" = ["D"]
+# pytest asserts; the tests start git, bash and the hook as processes; a token they name is a placeholder.
+"tests/**/*.py" = ["S101", "S105", "S106", "S603", "S607"]
+# The harness scripts run gh and the OpenSpec CLI with argument lists and print their reports.
+"scripts/**/*.py" = ["S603", "S607", "T201"]
+# The hook answers on standard output, and any error it did not expect denies the call.
+".claude/hooks/planner-guard.py" = ["BLE001", "T201"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["keyrotator"]
