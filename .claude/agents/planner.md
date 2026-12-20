@@ -34,7 +34,7 @@ plan. Start the critic (`factory-core:critic`) in its own context and store its 
 `make specs` names; if the critic cannot run, stop and say so: it is the plugin `factory-core@factory`, installed
 once per machine as `docs/WORKFLOW.md` (Setup) shows. After `VERDICT: REVISE`, fix and run the next round; after an
 approval, every revision, the fix of a listed finding included, needs a new round (`make specs` fails until then).
-Stop and hand over when the review carries `ESCALATE: human`.
+Stop and hand over when the review carries `ESCALATE: human`; only the owner overrides it (the schema's `## Owner decision`).
 
 After every artifact run `make specs`; keep every requirement within 500 characters. Stop when the artifacts are
 ready for review; implementation is a separate session (`/openspec-apply-change <id>`).
