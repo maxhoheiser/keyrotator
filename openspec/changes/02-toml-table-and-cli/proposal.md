@@ -55,8 +55,9 @@ its `type` to the table, and **11**, which writes this repository's own table an
 - **`keyrotator lint`** (ARCHITECTURE §8): 13 of the 17 tests of `test_key_table.py` as checks of one command that
   reads no value, against templates, workflows, the Makefile, git's ignore rules and the files a guardrail's models
   are called in; the other 4 become rules of the table.
-- **Dependencies**: `pydantic` joins the runtime (PR 1) and `pyyaml` moves from the dev group to it (PR 2); ARCHITECTURE
-  §3 and §9 list both.
+- **Dependencies**: `pydantic` joins the runtime (PR 1) and `pyyaml` moves from the dev group to it (PR 2), where
+  `types-PyYAML` joins the dev group for mypy strict; each with `uv add` alone, as 00's hooks run from the project's
+  environment; ARCHITECTURE §3 and §9 list both runtime dependencies.
 - **Two pull requests**: the table, tries, discovery and CLI first (`Part of MAX-6`), then lint with PyYAML
   (`Closes MAX-6`).
 - Not **BREAKING**: nothing is released yet. Against the key tool, the command, the prefix `rotate_keys:`, the root
@@ -89,7 +90,7 @@ before anything else (design.md Decision 18).
   takes the Config through a function and a `lint` command; `safety` gains `Clock` and `SystemClock` (06's design)
   and `Runner` the keyword `answers`, so a process may answer an exit status that is no failure (`git check-ignore`).
   `pyproject.toml`: `[project.scripts] keyrotator = "keyrotator.cli:console"`, `pydantic` and `pyyaml` in
-  `dependencies`.
+  `dependencies`, `types-PyYAML` in the dev group.
 - Tests: `tests/unit/test_table.py`, `test_http_try.py`, `test_cli.py`, `test_lint.py`, `test_consumer_tables.py`, new
   tests in 01's `test_commands.py` and `test_safety.py`, the `seams` fixture in `conftest.py` and the fake clock in
   `keytable.py`; fixtures `tests/unit/fixtures/tables/` (the four SDK tables in neutral names). The key tool's test of

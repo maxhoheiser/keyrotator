@@ -70,9 +70,13 @@ their `tests/unit/test_key_table.py`, which is the same file in all four. The fa
 - **The clock** (06 Decision 3): `safety.Clock`, a protocol of `now()` (an aware UTC time) and `sleep(seconds)`, and
   `safety.SystemClock()`, planned by 06 as the fourth field of this change's seams. This change adds both (Decision 6),
   and 06 reuses them.
-- **The gate**: ruff selects `PLC0415` (no import inside a function); mypy is strict with `disallow_any_explicit`.
-  pytest runs with `pythonpath = ["."]`, and `tests/unit/test_validate_specs.py` imports this repository's `scripts`
-  package when the suite is collected.
+- **The gate**, as 00 (`00-repo-foundation`) leaves it: `make lint` runs `ruff check .`, `ruff format --check .` and
+  mypy; ruff selects 00's twenty families (`PLC0415`, no import inside a function, and `T20`, which leaves `print` to
+  01's `safety`, among them); mypy runs with `strict = true` and `disallow_any_explicit`; the hooks run ruff and mypy
+  from `uv.lock` in the project's environment, so a dependency or a type stub is added with `uv add` alone; CI's `Unit
+  Tests` holds `keyrotator/` to a coverage floor of 90 % (00's design, Decisions 2, 5, 6 and 8). pytest runs with
+  `pythonpath = ["."]`, and `tests/unit/test_validate_specs.py` imports this repository's `scripts` package when the
+  suite is collected.
 
 ## Goals / Non-Goals
 
@@ -487,7 +491,8 @@ place's template name, Decision 4), so it never makes a `Place` with a store. Wh
 
 - **Workflows**: every `*.yml` and `*.yaml` under `.github/workflows/`, read with `yaml.safe_load` (context7
   `/yaml/pyyaml`: resolves only basic tags; `yaml.YAMLError` is the base of its errors, with `problem` and
-  `problem_mark`). As in the test: the document without `jobs` is the scope of no environment; each job's scope is
+  `problem_mark`). mypy strict needs PyYAML's type stubs once `keyrotator/` imports `yaml`, so `types-PyYAML` joins the
+  dev group with it (00's design, "Effects on later changes"), and no hook is edited. As in the test: the document without `jobs` is the scope of no environment; each job's scope is
   its `environment`, a string or the `name` of a mapping (GitHub workflow syntax); every string of a scope is searched
   with `\b(secrets|vars)\.([A-Z][A-Z0-9_]*)`; `GITHUB_TOKEN` is left out (GitHub: always in `secrets`). An
   environment holding `${{` is a finding. A workflow that is not YAML is a finding naming the problem and its line.

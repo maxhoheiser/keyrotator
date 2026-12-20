@@ -9,7 +9,10 @@ it patches nothing of the package (TESTING §1, design.md Decisions 6 and 16). N
 the real seams are made. A `python` reference a test imports names a module this repository lacks (`repo_tries`,
 `repo_stores`), never `scripts.*` (design.md Decision 16). A scenario whose THEN names a `keyrotator:` line on stderr or
 an exit status is tested through `cli.main`, from task 2.2 on. Each task is one commit that passes
-`make lint && uv run pytest tests/unit -q && make specs`.
+`make lint && uv run pytest tests/unit -q && make specs`, under 00's rules (design.md Context): a finding of its ruff
+families is fixed, or answered by a per-file ignore or a `# noqa: <code>` with its reason in the comment line above,
+and a dependency or type stub is added with `uv add` alone, never in `.pre-commit-config.yaml`. CI's `Unit Tests`
+holds `keyrotator/` to 00's coverage floor of 90 % on each pull request; one below it adds tests.
 
 **Two pull requests** (design.md Decision 17). PR 1 is sections 1 to 5 and its description opens with
 `Part of MAX-6`; PR 2 is sections 6 to 8, starts from `main` once PR 1 is merged, and opens with `Closes MAX-6`. Each
@@ -205,18 +208,21 @@ gets one review; the change is archived after PR 2.
       piped to `grep -q "table.Seams"`, to `grep -q "tests/unit/fixtures/"` and to `grep -qi "clock"` exits 0 each
       time, and to `grep -q "safety.run"` exits 1; `grep -n "keyrotator.cli:console\|tries.py" AGENTS.md` prints both;
       `grep -c "No console script yet" AGENTS.md` prints 0; `uv run pytest tests/unit/test_release_docs.py -q` passes.
-- [ ] 5.2 Run `make lint`, `uv run pytest tests/unit -q` and `make specs`; all green. PR 1 is opened as a draft with
-      `Part of MAX-6` as its first line.
+- [ ] 5.2 Run `make lint`, `uv run pytest tests/unit -q` and `make specs`; all green. Run `uv run pytest tests/unit -q
+      --cov=keyrotator`, which meets 00's floor of 90 %. PR 1 is opened as a draft with `Part of MAX-6` as its first
+      line.
 
-      Verify: the three commands exit 0.
+      Verify: the four commands exit 0.
 
 ## 6. PR 2: keyrotator lint
 
 - [ ] 6.1 Chore: move `pyyaml` from the `dev` group to the runtime with `uv add pyyaml` and `uv remove --group dev
-      pyyaml` (design.md Decision 13); `uv.lock` changes with it.
+      pyyaml`, and add its type stubs with `uv add --group dev types-PyYAML` (design.md Decision 13); `uv.lock` changes
+      with it, and `.pre-commit-config.yaml` does not.
 
       Verify: `uv lock --check` passes; `uv run python -c "import yaml"` exits 0; `grep -n pyyaml pyproject.toml`
-      prints one line, under `dependencies`; `uv run pytest tests/unit -q` passes unchanged.
+      prints one line, under `dependencies`, and `grep -ni types-pyyaml pyproject.toml` one line, under the dev group;
+      `uv run pytest tests/unit -q` passes unchanged.
 - [ ] 6.2 Feature: add lint's word and root (design.md Decisions 11, 12 and 13): `steps.dispatch(words, config,
       lint)` with `lint` in the usage line, and the helper `main` of `tests/unit/keytable.py` handing it a lint that
       fails the test if called; `table.find_tree(option, environ, seams)` with its line outside a checkout;
@@ -309,9 +315,10 @@ gets one review; the change is archived after PR 2.
       Verify: `sed -n '/^### 5.1/,/^### 5.2/p' docs/ARCHITECTURE.md` piped to `grep -q "show-toplevel"` and to
       `grep -q "lint reads the working tree it runs in"` exits 0 both times; `grep -n "lint.py" AGENTS.md` prints it;
       `uv run pytest tests/unit/test_release_docs.py -q` passes.
-- [ ] 8.2 Run `make lint`, `uv run pytest tests/unit -q` and `make specs`; all green.
+- [ ] 8.2 Run `make lint`, `uv run pytest tests/unit -q` and `make specs`; all green. Run `uv run pytest tests/unit -q
+      --cov=keyrotator`, which meets 00's floor of 90 %.
 
-      Verify: the three commands exit 0.
+      Verify: the four commands exit 0.
 
 ## Scenario coverage
 
