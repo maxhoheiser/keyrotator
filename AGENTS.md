@@ -312,6 +312,11 @@ Every piece of text that reaches GitHub goes through a **file**, never through a
    test that starts reading a file on that list moves it to code in the same PR and extends
    `tests/unit/test_classify_changes.py`. `.claude/settings.json`, `.dmux-hooks/` and the pull-request template are
    code for that reason: `tests/unit/test_repo_rules.py` reads them.
+6. **The coverage floor is 90 %** of the lines and branches of `keyrotator/` (`fail_under` of `pyproject.toml`). CI's
+   `Unit Tests` and `make test-cov` measure it over the whole unit suite; pytest's `addopts` measure nothing, so a run
+   of one test file never fails on it. It never falls: a change below it adds tests in its own pull request. A pull
+   request that lowers `fail_under` changes this item in the same commit, with the new number and its reason in one
+   sentence; this item is the one place a lowering is recorded.
 
 ---
 

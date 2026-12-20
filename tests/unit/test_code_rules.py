@@ -21,6 +21,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 PYPROJECT = ROOT / "pyproject.toml"
+MAKEFILE = ROOT / "Makefile"
 PRE_COMMIT_CONFIG = ROOT / ".pre-commit-config.yaml"
 LOCK = ROOT / "uv.lock"
 REQUIREMENT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -163,6 +164,20 @@ def test_mypy_is_strict() -> None:
 
     assert mypy["strict"] is True
     assert mypy["disallow_any_explicit"] is True
+
+
+def test_the_coverage_floor_is_set_once_and_never_measured_by_default() -> None:
+    """One number, read by every run that measures; a run that does not measure never fails on it."""
+    project = pyproject()
+    coverage = project["tool"]["coverage"]
+    test_cov = re.search(r"^test-cov:.*\n((?:\t.*\n?)*)", MAKEFILE.read_text(encoding="utf-8"), re.MULTILINE)
+
+    assert coverage["report"]["fail_under"] == 90
+    assert coverage["run"]["branch"] is True
+    assert coverage["run"]["source"] == ["keyrotator"]
+    assert "--cov" not in project["tool"]["pytest"]["ini_options"]["addopts"]
+    assert test_cov, "the Makefile has no target test-cov"
+    assert "--cov=keyrotator" in test_cov.group(1)
 
 
 @pytest.mark.parametrize("code", PLANTED)

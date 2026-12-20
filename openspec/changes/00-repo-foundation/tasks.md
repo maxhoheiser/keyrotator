@@ -168,7 +168,7 @@ changes).
 
 ## 7. The coverage floor
 
-- [ ] 7.1 CI: enforce a coverage floor of 90 percent (design.md Decision 8): `[tool.coverage.report]` gains
+- [x] 7.1 CI: enforce a coverage floor of 90 percent (design.md Decision 8): `[tool.coverage.report]` gains
       `fail_under = 90`; `addopts` becomes `-ra -q`; CI's `Unit Tests` runs
       `uv run pytest tests/unit -v --cov=keyrotator --cov-report=term-missing`; `make test-cov` keeps its flags. Add
       `test_the_coverage_floor_is_set_once_and_never_measured_by_default` to `tests/unit/test_code_rules.py`

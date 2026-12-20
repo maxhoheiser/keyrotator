@@ -47,7 +47,9 @@ dev = [
 
 [tool.pytest.ini_options]
 minversion = "6.0"
-addopts = "-ra -q --cov=keyrotator --cov-report=term-missing --cov-report=html --cov-report=lcov --cov-branch"
+# No coverage here: pytest-cov applies fail_under to every run that measures, so a run of one test file or of the live
+# suite would fail on the floor. CI's Unit Tests and `make test-cov` measure the whole unit suite.
+addopts = "-ra -q"
 testpaths = [
     "tests",
 ]
@@ -66,7 +68,9 @@ omit = [
     "*/.venv/*",
 ]
 
+# The floor of AGENTS.md "Writing Tests", item 6, over the lines and branches of keyrotator/; it never falls.
 [tool.coverage.report]
+fail_under = 90
 precision = 2
 show_missing = true
 skip_empty = true

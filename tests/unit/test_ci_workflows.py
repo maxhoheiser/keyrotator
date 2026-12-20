@@ -189,6 +189,13 @@ def test_the_lint_and_type_jobs_run_the_gate_commands(job_id: str, expected: lis
     assert runs[synced + 1 :] == [[command] for command in expected], runs
 
 
+def test_unit_tests_measure_coverage_against_the_floor() -> None:
+    """pytest's addopts measure nothing, so only this run applies fail_under, and CD's proof needs it green."""
+    assert commands(step_named("ci.yml", "unit-tests", "Run unit tests")) == [
+        "uv run pytest tests/unit -v --cov=keyrotator --cov-report=term-missing"
+    ]
+
+
 def test_the_pre_commit_job_runs_every_hook_and_checks_the_commits() -> None:
     """git-secrets prints the whole matching line, so it runs in a silent step of its own; every other hook runs with
     `--all-files`; and `pre-commit run` leaves out the commit-msg stage, so the commits get a check of their own."""
