@@ -71,6 +71,9 @@ only, never PyPI (the name there belongs to an unrelated project); a consumer ru
   check is fixed, or answered in the repository's own configuration **with a written reason** (`zizmor.yml`,
   `.github/actionlint.yaml`, `.secrets.baseline`, `.gitallowed`); a check is never switched off and a commit never uses
   `--no-verify`.
+- The hooks of ruff, mypy, commitizen, detect-secrets and zizmor run their tool from `uv.lock` (`uv run --frozen`),
+  the version `make lint` and CI run; a dependency, an extra or a type stub is added with `uv add`, never in
+  `.pre-commit-config.yaml`, which declares no `additional_dependencies`.
 - Change a document in the pull request that changes what it states. This guide and `docs/` record what the code
   cannot tell: rules, reasons, traps. History belongs in `git log` or in a change's archive.
 - A hand-back names what is left for a person: every 🖐 task, every `**Blocked:**` task with its question, and every

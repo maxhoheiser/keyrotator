@@ -69,7 +69,7 @@ changes).
 
 ## 2. Hooks from the lock
 
-- [ ] 2.1 Chore: run the dev group's tools from the lock in their hooks and keep the commit message to commitizen
+- [x] 2.1 Chore: run the dev group's tools from the lock in their hooks and keep the commit message to commitizen
       (design.md Decision 6), first among the rule changes so every later commit's hooks run the versions `uv.lock`
       holds. `.pre-commit-config.yaml` gains `default_stages: [pre-commit]` as its first key; the remote repositories of
       ruff-pre-commit (with the stopgap's comment), mirrors-mypy, commitizen and detect-secrets leave it; the local

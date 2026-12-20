@@ -11,6 +11,7 @@ without a release.
 from __future__ import annotations
 
 import re
+import shlex
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -58,12 +59,26 @@ EXPECTED_TARGETS = [
     "clean",
     "lint-workflows",
 ]
-ZIZMOR_ENTRY = "uv run zizmor --offline --min-severity high --config zizmor.yml"
+ZIZMOR_ENTRY = "uv run --frozen zizmor --offline --min-severity high --config zizmor.yml"
+# The hooks of the tools the dev group pins, each with the tool its entry runs from uv.lock.
+LOCKED_TOOLS = [
+    ("ruff-check", "ruff"),
+    ("ruff-format", "ruff"),
+    ("mypy", "mypy"),
+    ("commitizen", "cz"),
+    ("detect-secrets", "detect-secrets-hook"),
+    ("zizmor", "zizmor"),
+]
+FROM_THE_LOCK = ["uv", "run", "--frozen"]
+
+
+def config() -> dict[str, Any]:
+    parsed: dict[str, Any] = yaml.safe_load(PRE_COMMIT_CONFIG.read_text(encoding="utf-8"))
+    return parsed
 
 
 def hooks() -> dict[str, dict[str, Any]]:
-    config = yaml.safe_load(PRE_COMMIT_CONFIG.read_text(encoding="utf-8"))
-    return {hook["id"]: hook for repo in config["repos"] for hook in repo["hooks"]}
+    return {hook["id"]: hook for repo in config()["repos"] for hook in repo["hooks"]}
 
 
 def commitizen() -> dict[str, Any]:
@@ -106,6 +121,44 @@ def test_the_workflow_audit_runs_offline_from_the_lock_with_its_configuration() 
     assert zizmor["files"] == r"^\.github/workflows/", f"zizmor reads {zizmor['files']!r}"
     assert (ROOT / "zizmor.yml").is_file()
     assert (ROOT / ".github" / "actionlint.yaml").is_file()
+
+
+@pytest.mark.parametrize(("hook_id", "tool"), LOCKED_TOOLS)
+def test_every_dev_tool_hook_runs_from_the_lock(hook_id: str, tool: str) -> None:
+    """A remote hook installs its own copy of the tool, at the hook's version, without the package's dependencies."""
+    hook = hooks()[hook_id]
+    entry = shlex.split(hook["entry"])
+
+    assert hook["language"] == "system", f"{hook_id} has the language {hook['language']!r}"
+    assert entry[:4] == [*FROM_THE_LOCK, tool], f"{hook_id} runs {hook['entry']!r}"
+
+
+def test_no_hook_declares_its_own_dependencies() -> None:
+    """A dependency, an extra or a type stub is added with `uv add`, where the hooks running from the lock see it."""
+    declaring = [hook_id for hook_id, hook in hooks().items() if "additional_dependencies" in hook]
+
+    assert not declaring, f"hooks that declare additional_dependencies: {declaring}"
+
+
+def test_the_mypy_hook_checks_what_make_lint_checks() -> None:
+    entry = shlex.split(hooks()["mypy"]["entry"])
+    lint = next(shlex.split(line) for line in recipe("lint").splitlines() if " mypy " in line)
+
+    assert entry[entry.index("mypy") + 1 :] == lint[lint.index("mypy") + 1 :], (entry, lint)
+
+
+def test_only_commitizen_reads_the_commit_message() -> None:
+    """Without `default_stages`, a hook whose configuration and manifest name no stage runs at every installed stage,
+    `commit-msg` included, where it would scan, rewrite or reject the message."""
+    others = {
+        hook_id: hook["stages"]
+        for hook_id, hook in hooks().items()
+        if hook_id != "commitizen" and hook.get("stages", ["pre-commit"]) != ["pre-commit"]
+    }
+
+    assert config()["default_stages"] == ["pre-commit"]
+    assert hooks()["commitizen"]["stages"] == ["commit-msg"]
+    assert not others, f"hooks at a stage other than pre-commit: {others}"
 
 
 def test_prepare_installs_both_stages_and_builds_every_hook_environment() -> None:
