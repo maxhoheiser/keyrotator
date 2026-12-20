@@ -16,6 +16,21 @@ repos:
       - id: check-merge-conflict
         args: [--assume-in-merge]
       - id: debug-statements
+      - id: check-json
+      - id: check-case-conflict
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      # .claude/skills/ links the generated OpenSpec skills: a link that points to nothing, or one replaced by a file.
+      - id: check-symlinks
+      - id: destroyed-symlinks
+      # A GitHub line link names a commit, not a branch whose line moves.
+      - id: check-vcs-permalinks
+      # git-secrets' private-key pattern again, where pre-commit runs without Homebrew's git-secrets; it prints only
+      # the file's name.
+      - id: detect-private-key
+      # The default --fix=auto rewrites only a file that mixes endings and leaves one whose lines all end in CRLF.
+      - id: mixed-line-ending
+        args: [--fix=lf]
 
   # The workflow linter, shellcheck over every `run:` block included. `language: golang` and pre-commit
   # downloads a Go toolchain itself, so no machine needs Go installed.

@@ -152,7 +152,7 @@ changes).
 
 ## 6. Hygiene hooks
 
-- [ ] 6.1 Chore: add the nine hygiene hooks of pre-commit-hooks `v6.0.0` (design.md Decision 11): `check-json`,
+- [x] 6.1 Chore: add the nine hygiene hooks of pre-commit-hooks `v6.0.0` (design.md Decision 11): `check-json`,
       `check-case-conflict`, `check-executables-have-shebangs`, `check-shebang-scripts-are-executable`,
       `check-symlinks`, `destroyed-symlinks`, `check-vcs-permalinks`, `detect-private-key` and `mixed-line-ending` with
       `args: [--fix=lf]`; `EXPECTED_HOOKS` of `tests/unit/test_commit_gate.py` gains the nine, and

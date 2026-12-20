@@ -33,6 +33,15 @@ EXPECTED_HOOKS = {
     "check-added-large-files",
     "check-merge-conflict",
     "debug-statements",
+    "check-json",
+    "check-case-conflict",
+    "check-executables-have-shebangs",
+    "check-shebang-scripts-are-executable",
+    "check-symlinks",
+    "destroyed-symlinks",
+    "check-vcs-permalinks",
+    "detect-private-key",
+    "mixed-line-ending",
     "ruff-check",
     "ruff-format",
     "mypy",
@@ -112,6 +121,11 @@ def test_the_gate_carries_exactly_its_hooks() -> None:
 )
 def test_each_hook_runs_at_its_stage(hook_id: str, stages: list[str]) -> None:
     assert hooks()[hook_id].get("stages") == stages, f"{hook_id} runs at {hooks()[hook_id].get('stages')}"
+
+
+def test_line_endings_are_rewritten_to_lf() -> None:
+    """Without `--fix=lf` the hook leaves a file whose every line ends in CRLF as it is."""
+    assert hooks()["mixed-line-ending"].get("args") == ["--fix=lf"]
 
 
 def test_the_workflow_audit_runs_offline_from_the_lock_with_its_configuration() -> None:
