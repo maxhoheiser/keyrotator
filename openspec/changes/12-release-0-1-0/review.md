@@ -91,3 +91,16 @@ Every finding of round 2 is fixed. The plan now matches 01, 02 and 04 as they st
 
 ESCALATE: human
 VERDICT: REVISE
+
+## Owner decision
+
+2026-12-20, the owner: the plan is approved as reviewed above, with this answer and these duties. The plan files stay as the critic read them; the build meets each duty, and its pull request names the test or the change that meets it.
+
+Answer:
+1. Question 1 (M1): A. A consumer's test reads its own table with `tomllib` on `keyrotator.toml`, whose format is the contract. No ninth public name.
+
+Duties of the build:
+- M1: step 3 of the guide gets a third bullet: a repository's own checks of its table (a try's `hosts` equal the repository's guard, no place names the production file, the templates name the test tenant) are rewritten against `keyrotator.toml` read with `tomllib`, and against the templates read with the repository's own parser; a helper they still need comes from the eight public names. "Checks of the table" in the drop bullet is narrowed to what `keyrotator lint` and the table's rules cover. `test_step_3_says_how_a_try_is_tested` asserts the third bullet. The archive pull request adds the bullet to the requirement's scenario in `openspec/specs/`.
+- N1 to N6: settled by the implementer as the findings describe (N1: the hatch-vcs argument this repository's build really takes), each named in the pull request.
+
+VERDICT: APPROVE

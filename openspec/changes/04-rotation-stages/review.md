@@ -90,3 +90,20 @@ Option C cleanly removes round 3's defect. The biggest risk is that the store ti
 
 ESCALATE: human
 VERDICT: REVISE
+
+## Owner decision
+
+2026-12-20, the owner: the plan is approved as reviewed above, with these answers and duties. The plan files stay as the critic read them; the build meets each duty, and its pull request names the test or the change that meets it.
+
+Answers:
+1. Question 1 (M1): A. Where `push` sets or proves a store, it dates the version whose digest the pushed value matches, never `files_version` by default. A key the ledger does not know at all stays as in the key tool.
+2. Question 2 (M3): A. `recorded` decides by position relative to `files_version`: a version before it is "again, which … replaced", a version after it is "given up for". No tie rule on `written` is needed.
+
+Duties of the build:
+- M1: `saw` takes the version (or its digest) it dates. Decision 1 and Decision 2 are read with this answer. Add the test M1 asks for: the files hold the given-up B, `push api` sets `ci`, the files hold A again; `verify api` exits 1 naming `ci`, and the ledger dates `ci` on B.
+- M2: in task 3.4, date the versions apart through the ledger, never by patching the clock: `age(root, "api", BEFORE)` on A before `rotate`, push B at `LONG_AGO`, use `AFTER` only for the push after the give-up, and push nothing at `AFTER` before B's push. In the value-store test, set `ci`'s times on A and on B to fixed past times. Each of the three tests M2 names is shown to fail without `since`, or without `saw`'s re-date (a RED run named in the pull request).
+- M3: the ported test of 01 and `test_check_names_a_given_up_version_the_files_hold` both pass unchanged under the position rule.
+- N1 and N2: settled by the implementer as the findings describe, each named in the pull request.
+- N3: the change may land in two pull requests; the first says `Part of MAX-8`, the last `Closes MAX-8`.
+
+VERDICT: APPROVE
