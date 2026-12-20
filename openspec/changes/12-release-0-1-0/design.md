@@ -54,8 +54,8 @@ decisions and tasks are renumbered while they are revised.
 an adoption guide whose table, imports, commands and targets are proven by tests and which names no consumer's value;
 the public names a Python try imports, fixed for `v0.1.0`; the first changelog section.
 
-**Non-Goals:** a change of `cd.yml`, `ci.yml`, `pyproject.toml` or any module of `keyrotator/` (01 exports the names of
-D10); a `!` title or a major version; PyPI; editing a consumer repository or planning its adoption (D9); answering OQ-6.
+**Non-Goals:** a change of `cd.yml`, of the jobs or triggers of `ci.yml` (the comment at its head changes, D7), of
+`pyproject.toml` or of any module of `keyrotator/` (01 exports the names of D10); a `!` title or a major version; PyPI; editing a consumer repository or planning its adoption (D9); answering OQ-6.
 
 ## Decisions
 
@@ -154,10 +154,14 @@ last paragraph):
    is loaded only under `uv run keyrotator` (§5.4). `tests/unit/test_key_tries.py` changes with it:
    - **It keeps** the tests of the repository's own try functions, now imported from `scripts.key_tries` (in
      post-dualezustellung-sdk, the tests that call `try_client` with a generated certificate and key).
-   - **It drops** what keyrotator now does: its checks of the table (a key's provider, role and targets, a template's
-     kinds, the guardrail's name) are `keyrotator lint`'s and the table's rules; its runs of `key_tool.main([...])`
-     and its imports of `Ledger`, `rotate_keys`, `key_tool` and of `GitHub` or `Terminal` from `test_key_tool.py` go
-     with step 6, since the steps are keyrotator's and tested there.
+   - **It drops** what keyrotator now does: its checks of the table that `keyrotator lint` and the table's rules cover
+     (a key's provider, role and targets, a template's kinds, the guardrail's name); its runs of
+     `key_tool.main([...])` and its imports of `Ledger`, `rotate_keys`, `key_tool` and of `GitHub` or `Terminal` from
+     `test_key_tool.py` go with step 6, since the steps are keyrotator's and tested there.
+   - **It rewrites** the repository's own checks of its table, which lint cannot know (a try's `hosts` equal the
+     repository's guard, no place names the production file, the templates name the test tenant), against
+     `keyrotator.toml` read with `tomllib` and the templates read with the repository's own parser; a helper they
+     still need comes from the eight names (D12).
    - **It fakes HTTP** by replacing `ask` in the try's own module (`monkeypatch.setattr(key_tries, "ask", fake)`),
      where a fake answers an `Answer` built from `status`, `body` and `headers`, as leikom-rpa's test replaces
      `key_tool.ask` today. `from keyrotator import ask` binds the name in `scripts.key_tries`, so replacing
@@ -282,7 +286,13 @@ alone"). It does not run `lint`, which needs templates, workflows and git around
 value. TESTING §1 allows that only to the harness tests it names, so tasks 1.2 and 3.1 add the three to its list.
 
 A pull request that changes only the guide must therefore run `Unit Tests`: `scripts/ci/classify-changes.sh` lists
-`docs/ADOPTING.md` as code ahead of `docs/*`, and `tests/unit/test_classify_changes.py` gains the case.
+`docs/ADOPTING.md` as code ahead of `docs/*`, and `tests/unit/test_classify_changes.py` gains the case. 00's
+`delivery/ci-cd` requirement "A docs-only change skips the build and the unit tests" names `docs/` among the docs paths
+and would turn false, with no test or `make specs` to notice, so this change modifies it whole: `docs/` but
+`docs/ADOPTING.md`, and the scenario "The adoption guide" held by task 1.1's case (00's design, "Effects on later
+changes"). The delta needs 00 archived first. The two other places 00 writes the docs list, the comment at the head of
+`ci.yml` and AGENTS.md "Writing Tests" item 5, name `docs/ADOPTING.md` as code in the same task; no job or trigger of
+`ci.yml` changes.
 
 - *Rejected:* `grep` checks in the tasks only. They prove the guide once, at this change; the tests keep proving it
   while 02's table and commands and 01's exports move.
@@ -374,6 +384,21 @@ sentence, outside any code span, is not caught: it has no shape a test can tell 
   values it guards, and a leak can only be removed by rewriting history.
 - *Rejected:* every dotted word as a host. Module paths (`scripts.key_tries`, `keyrotator.safety`) and file names fill
   the guide, and a check that fails on them is switched off rather than read.
+
+### D12. A consumer reads its own table with `tomllib`; no ninth public name (the owner's decision, 2026-12-20)
+
+An adopter's `test_key_tries.py` also holds its table to the repository's own safety facts, which `keyrotator lint`
+cannot know. leikom-sdk's `TestTheTestTenant` checks that the hosts a key is tried at equal its tenant guard's, that
+production's `.env` is no place, and that every template names the test tenant. Such tests read `KEYS`, `PLACES` and
+`ALLOWED_HOSTS` of `scripts/rotate_keys.py`, which step 6 deletes, and `key_tool.assignments`, `template_of` and
+`value`, which D10 leaves out of the API. After adoption a check of this kind reads `keyrotator.toml` with `tomllib`,
+whose format (02 `core/table`) is the contract, and the templates with the repository's own parser; a helper it still
+needs comes from the eight names of D10 (`secure`). Step 3 of the guide says so in its third bullet (D6; task 1.4), and
+its drop bullet names only the checks `keyrotator lint` and the table's rules cover.
+
+- *Rejected:* a public read-only table loader. It would be a ninth name of D10 and of 01's exports, where the table's
+  format already is the contract.
+- *Rejected:* dropping such checks with the rest. They keep production hosts and files out of rotation and tries.
 
 ### External calls (the owner's steps and task 2.1's check; no test reaches a network host)
 

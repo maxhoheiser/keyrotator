@@ -17,7 +17,8 @@ reference (`keyrotator @ git+…@vX.Y.Z`) where the README and `tests/unit/test_
 
 Board step **12** (`12-release-0-1-0`, Linear **MAX-16** "12 · Release 0.1.0", milestone **M2 Release**). It depends on
 **03** (MAX-7), **04** (MAX-8), **09** (MAX-9), **10** (MAX-15, with its green runs recorded) and **11** (MAX-14) on
-`main`, and through them on 01, 02 and 05–08; 01 must export the eight names of design.md D10. It unblocks M3, whose
+`main`, and through them on 00, 01, 02 and 05–08; 01 must export the eight names of design.md D10, and 00 must be
+archived, since this change modifies its `delivery/ci-cd`. It unblocks M3, whose
 six adoptions are issues the owner plans in their own repositories.
 
 ## What Changes
@@ -32,7 +33,8 @@ six adoptions are issues the owner plans in their own repositories.
   `envs`, then write `keyrotator.toml` from `scripts/rotate_keys.py` with `[settings] name` and a mapping of every name
   of the key tool's table and a worked table (02's neutral fixture `example-sdk.toml`, the smallest consumer's shape);
   move the tries, a try TOML cannot say into `scripts/key_tries.py` importing `Failure`, `Answer`, `secure`, `refused`,
-  `basic`, `said`, `soon` and `ask` from `keyrotator`, with what `test_key_tries.py` keeps, what it drops and how it
+  `basic`, `said`, `soon` and `ask` from `keyrotator`, with what `test_key_tries.py` keeps, what it drops, how it
+  rewrites its own checks of the table against `keyrotator.toml` read with `tomllib` (no ninth public name), and how it
   fakes `ask`; replace the `make keys-*` targets; run `keyrotator lint` in CI as a required check; delete
   `scripts/key_tool.py`, `scripts/rotate_keys.py`, `tests/unit/test_key_tool.py` and `tests/unit/test_key_table.py`;
   prove the result against the saved output; let the ledger migrate as 04 does it (`list` shows every key `PENDING`
@@ -48,7 +50,8 @@ six adoptions are issues the owner plans in their own repositories.
   `make keys-*` target it names exists; it names no host but `github.com` and `example.com` (in a URL or bare), no
   workspace, keychain item or table name in code outside `example…`, no e-mail address and no local path.
   `docs/ADOPTING.md` therefore counts as code for the docs-only gate (`scripts/ci/classify-changes.sh`,
-  `tests/unit/test_classify_changes.py`).
+  `tests/unit/test_classify_changes.py`), and 00's requirement on that gate names it as the one file of `docs/` that
+  is code.
 - `tests/unit/test_release_version.py`: commitizen with this repository's configuration, in a git repository under
   `tmp_path`, derives `0.1.0` from merged titles with a `Feature:` and no tag, `1.0.0` once a `!` is among them, and
   nothing from `Docs:` and `Chore:` alone; the first notes list every `Feature`, `Fix`, `Perf` and `Security` subject.
@@ -76,15 +79,17 @@ six adoptions are issues the owner plans in their own repositories.
   changelog section; the two installs working at the tag.
 
 ### Modified Capabilities
-- none.
+- `delivery/ci-cd` (00): "A docs-only change skips the build and the unit tests" lists `docs/` but `docs/ADOPTING.md`
+  among the docs paths, with a scenario for a pull request that changes only the guide.
 
 ## Impact
 
 - New: `docs/ADOPTING.md`, `tests/unit/test_adopting.py`, `tests/unit/test_release_version.py`. Changed: `README.md`,
   `scripts/ci/classify-changes.sh`, `tests/unit/test_classify_changes.py`, `tests/unit/test_ci_workflows.py`,
   `tests/unit/test_release_docs.py`, `docs/ARCHITECTURE.md` §10, §12 and §13, `docs/TESTING.md` §1, `AGENTS.md`
-  (Project Documents), and in the archive pull request `CHANGELOG.md`. Unchanged: every module of `keyrotator/` (the
-  eight exports are 01's), `cd.yml`, `ci.yml`, `pyproject.toml`.
+  (Project Documents, "Writing Tests" item 5), the comment at the head of `ci.yml`, and in the archive pull request
+  `CHANGELOG.md`. Unchanged: every module of `keyrotator/` (the eight exports are 01's), `cd.yml`, the jobs and
+  triggers of `ci.yml`, `pyproject.toml`.
 - Public API: `Failure`, `Answer`, `secure`, `refused`, `basic`, `said`, `soon(expires, warning_days)` and `ask`,
   imported from `keyrotator`, are the contract of a `python` try from `v0.1.0` on; changing one takes a `!` release.
 - External systems: GitHub alone, by the owner: the repository variable `RELEASES_ENABLED` (set to `true` once and for

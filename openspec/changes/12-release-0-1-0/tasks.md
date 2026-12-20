@@ -1,6 +1,7 @@
 # Tasks
 
-Every task needs 03, 04, 09, 10 and 11 on `main` (and so 01, 02, 05–08). Sections 1–3 are one pull request, titled
+Every task needs 03, 04, 09, 10 and 11 on `main` (and so 00, 01, 02, 05–08), and 00 archived, since
+`specs/delivery/ci-cd/spec.md` modifies its requirement (design.md D7). Sections 1–3 are one pull request, titled
 `Docs: …` and opening with `Closes MAX-16`; its last task is the gate (3.3). Section 4 follows its merge, is the
 owner's and changes no file (design.md D1). The gate of every task: `make lint && uv run pytest tests/unit -q && make
 specs`.
@@ -14,9 +15,16 @@ them, task 1.3 is **Blocked:** naming 01 until it exports them.
 ## 1. The adoption guide
 
 - [ ] 1.1 `scripts/ci/classify-changes.sh`: `docs/ADOPTING.md` is code, matched before `docs/*`, and its comment names
-      the test that reads it (design.md D7). `tests/unit/test_classify_changes.py` gains the case: a pull request that
-      changes only `docs/ADOPTING.md` sets `code=true`, one that changes only `docs/TESTING.md` still sets `code=false`.
-      Verify: `uv run pytest tests/unit/test_classify_changes.py -q`.
+      the test that reads it (design.md D7). `tests/unit/test_classify_changes.py` gains the case: `docs/ADOPTING.md`
+      joins `CODE_PATHS`, so a pull request that changes only it sets `code=true`, and `docs/TESTING.md` joins
+      `DOCS_PATHS`, so one that changes only it still sets `code=false`. The docs list in the comment at the head of
+      `.github/workflows/ci.yml` reads `docs/` but `docs/ADOPTING.md`, with no job or trigger changed, and `AGENTS.md`
+      "Writing Tests" item 5 names `docs/ADOPTING.md` as code because `test_adopting.py` reads it.
+      Verify: `uv run pytest tests/unit/test_classify_changes.py tests/unit/test_ci_workflows.py -q`, with
+      `test_a_code_path_alone_runs_everything[docs/ADOPTING.md]` and
+      `test_a_docs_path_alone_skips_the_two_jobs[docs/TESTING.md]` among the cases it runs; `grep -n ADOPTING
+      .github/workflows/ci.yml AGENTS.md` finds the comment and item 5; `git diff main -- .github/workflows/ci.yml`
+      changes comment lines alone.
 - [ ] 1.2 Write `docs/ADOPTING.md` as design.md D6 lays it out: the opening paragraph with the line for a repository
       without the key tool (steps 6 and 8 skipped, and the saving and comparison of steps 2 and 7); the eight steps
       under `## <n>. <title>`; step 2 with the table's place and `[settings] name`; step 3 with the try imports as D10
@@ -53,6 +61,15 @@ them, task 1.3 is **Blocked:** naming 01 until it exports them.
       synthetic unknown command caught, and `keyrotator --help`, `keyrotator <command>` and `make keys-*` in a code span
       counting as none). Needs 01's exports (dependency note above).
       Verify: `uv run pytest tests/unit/test_adopting.py -q`.
+- [ ] 1.4 Step 3 of `docs/ADOPTING.md` gets its third bullet (design.md D6 and D12, the owner's decision of
+      2026-12-20): a repository's own checks of its table (a try's `hosts` equal the repository's guard, no place names
+      the production file, the templates name the test tenant) are rewritten against `keyrotator.toml` read with
+      `tomllib` and against the templates read with the repository's own parser, and a helper they still need comes
+      from the eight public names; the drop bullet's "checks of the table" names only what `keyrotator lint` and the
+      table's rules cover. `test_step_3_says_how_a_try_is_tested` also asserts the third bullet: `tomllib`,
+      `keyrotator.toml` and the repository's own parser in the text of step 3.
+      Verify: `uv run pytest tests/unit/test_adopting.py -q -k step_3`; removing the third bullet, tried and
+      reverted, makes `test_step_3_says_how_a_try_is_tested` fail.
 
 ## 2. The README and the architecture
 
@@ -133,7 +150,9 @@ them, task 1.3 is **Blocked:** naming 01 until it exports them.
   entries under it, and puts a fresh `## Unreleased` with the five empty groups above it. Verify: `uv run pytest
   tests/unit/test_release_docs.py -q`; `test "$(gh release view v0.1.0 --json publishedAt --jq '.publishedAt[:10]')" =
   "$(sed -nE 's/^## v0\.1\.0 — ([0-9]{4}-[0-9]{2}-[0-9]{2})$/\1/p' CHANGELOG.md)"` exits 0.
-- Archive the change with `/openspec-archive-change 12-release-0-1-0` in that pull request.
+- Archive the change with `/openspec-archive-change 12-release-0-1-0` in that pull request. The same pull request adds
+  the third bullet of task 1.4 to the scenario "The try's tests are stated" of `delivery/releases` in
+  `openspec/specs/` (the owner's decision of 2026-12-20, design.md D12).
 
 ## Scenario coverage
 
@@ -159,7 +178,7 @@ them, task 1.3 is **Blocked:** naming 01 until it exports them.
 | delivery/releases: The guide maps every name of the key tool's table to TOML | A name without its row is caught | `tests/unit/test_adopting.py::test_every_key_tool_name_has_a_row` | 1.2 |
 | delivery/releases: The guide names what a Python try imports | Every import the guide shows resolves | `tests/unit/test_adopting.py::test_every_import_the_guide_shows_resolves` | 1.3 |
 | delivery/releases: The guide names what a Python try imports | The helpers are stated | `tests/unit/test_adopting.py::test_step_3_states_the_helpers` | 1.2 |
-| delivery/releases: The guide says how a repository tests its own try | The try's tests are stated | `tests/unit/test_adopting.py::test_step_3_says_how_a_try_is_tested` | 1.2 |
+| delivery/releases: The guide says how a repository tests its own try | The try's tests are stated | `tests/unit/test_adopting.py::test_step_3_says_how_a_try_is_tested` (the third bullet from 1.4) | 1.2, 1.4 |
 | delivery/releases: The guide lists what is renamed or dropped | Each rename is listed | `tests/unit/test_adopting.py::test_every_rename_is_listed` | 1.2 |
 | delivery/releases: The guide's table loads and runs | The worked table is the fixture | `tests/unit/test_adopting.py::test_the_worked_table_is_the_fixture` | 1.3 |
 | delivery/releases: The guide's table loads and runs | The example table is listed | `tests/unit/test_adopting.py::test_the_example_table_is_listed` | 1.3 |
@@ -172,3 +191,8 @@ them, task 1.3 is **Blocked:** naming 01 until it exports them.
 | delivery/releases: The tag installs the way the README says | uvx runs the tag | `uvx --from git+https://github.com/maxhoheiser/keyrotator@v0.1.0 keyrotator targets` exits 0 in the `git init` directory of 4.5 | 4.5 |
 | delivery/releases: The tag installs the way the README says | The uv source installs the tag | the scratch project of 4.5 prints `0.1.0` | 4.5 |
 | delivery/releases: v0.1.0 follows a green live run | The record precedes the release | `grep -n 'ran green' docs/TESTING.md` shows the dated line | 4.1 |
+| delivery/ci-cd: A docs-only change skips the build and the unit tests | A file a harness test reads | `tests/unit/test_classify_changes.py::test_a_code_path_alone_runs_everything[.claude/settings.json]`, `[.dmux-hooks/pre_merge]` and `[.github/pull_request_template.md]` | 00 |
+| delivery/ci-cd: A docs-only change skips the build and the unit tests | The adoption guide | `tests/unit/test_classify_changes.py::test_a_code_path_alone_runs_everything[docs/ADOPTING.md]`; the comment at the head of `ci.yml` and AGENTS.md item 5 name the guide (`grep -n ADOPTING`) | 1.1 |
+| delivery/ci-cd: A docs-only change skips the build and the unit tests | A docs-only pull request | `tests/unit/test_classify_changes.py::test_a_docs_path_alone_skips_the_two_jobs` (`[docs/TESTING.md]` among its cases, 1.1) and `tests/unit/test_ci_workflows.py::test_the_build_and_test_jobs_skip_on_a_docs_only_change` | 00, 1.1 |
+| delivery/ci-cd: A docs-only change skips the build and the unit tests | Code moved into the docs tree | `tests/unit/test_classify_changes.py::test_code_moved_into_the_docs_tree_counts_by_its_old_path` | bootstrap |
+| delivery/ci-cd: A docs-only change skips the build and the unit tests | No file list | `tests/unit/test_classify_changes.py::test_without_a_file_list_the_run_is_full` | bootstrap |
