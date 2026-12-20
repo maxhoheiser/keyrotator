@@ -4,7 +4,9 @@ Every task needs 01 on `main`: `keyrotator/files.py` with the key tool's file fu
 words)` and their ported tests (design.md, Context); a test of a step runs it through `main(config, …)`. New tests go
 into `tests/unit/test_files_dotenv.py`, each with the marker `unit`, generating every value they need
 (`secrets.token_urlsafe`, random bytes for PEM-shaped text) under `tmp_path`; a test of a function of `files.py` calls
-it on a text it builds. One pull request, which opens with `Closes MAX-7`.
+it on a text it builds. One pull request, which opens with `Closes MAX-7`. 00 is on `main` too (design.md Context): a
+finding of its ruff families is fixed, or answered by a per-file ignore or a `# noqa: <code>` with its reason in the
+comment line above, and CI's `Unit Tests` holds `keyrotator/` to its coverage floor of 90 %.
 
 ## 1. Before the code
 
@@ -39,8 +41,7 @@ it on a text it builds. One pull request, which opens with `Closes MAX-7`.
       `numbers` on `readable`, make `shaped` read `readable` and index its lines by `_rows(text)`, and delete the key
       tool's `statements` loop with its search for the row that closes a quote. `OPENING` stays, as the first
       condition of rule 3 on the first row without its outer blanks. `write_variable` keeps reading `statements`; no
-      signature changes. In `.pre-commit-config.yaml` give the mypy hook `additional_dependencies` the entry
-      `python-dotenv==<the version uv.lock holds>` beside 01's `keyring==…` (design.md Decision 8). Tests first, in
+      signature changes. `.pre-commit-config.yaml` stays as it is (design.md Decision 8). Tests first, in
       `tests/unit/test_files_dotenv.py`:
       - `test_an_unreadable_line_below_blank_lines_is_told_by_its_own_number`,
         `test_a_name_no_template_lists_below_a_comment_is_told_by_its_own_number`,
@@ -84,7 +85,7 @@ it on a text it builds. One pull request, which opens with `Closes MAX-7`.
       Verify: `uv run pytest tests/unit -q` passes, the 38 ported parser tests included; `git diff main --
       tests/unit/test_files.py tests/unit/test_align.py tests/unit/test_steps.py tests/unit/test_update.py
       tests/unit/test_commands.py` prints nothing; `grep -n "closing = next" keyrotator/files.py` prints nothing;
-      `uv run pre-commit run mypy --all-files` passes. Commit
+      `uv run pre-commit run mypy --all-files` passes with `.pre-commit-config.yaml` unchanged. Commit
       `Feature: read value file statements with python-dotenv`.
 - [ ] 2.2 Make `names_of` and `kinds` read their template through `_rows` (design.md Decision 6), so a template that
       starts with a byte-order mark keeps its first name and its first kind; no other module changes. Tests first:
@@ -131,7 +132,7 @@ it on a text it builds. One pull request, which opens with `Closes MAX-7`.
       lines; `grep -n "python-dotenv" AGENTS.md CHANGELOG.md` finds both lines. Commit
       `Docs: record how value files are read`.
 - [ ] 3.2 Run `make lint`, `uv run pytest tests/unit -q` and `make specs`; all green. `uv run pre-commit run
-      --all-files` passes too.
+      --all-files` passes too, and `uv run pytest tests/unit -q --cov=keyrotator` meets 00's floor of 90 %.
 
 ## Workflow follow-up
 

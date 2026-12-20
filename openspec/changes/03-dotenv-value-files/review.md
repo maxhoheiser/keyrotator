@@ -1,60 +1,43 @@
-<!-- reviewed: sha256:b119bb3b18f57764 -->
-# Review: 03-dotenv-value-files, round 3
-Reviewed: proposal.md (99), design.md (322), specs/core/value-files/spec.md (174), tasks.md (180), .openspec.yaml (3), and the round-2 review.md (73). For context: openspec/config.yaml (61), docs/TESTING.md (46), docs/ARCHITECTURE.md §9 to §13 (L250-313), AGENTS.md Code Structure (L86-110), .pre-commit-config.yaml (77), pyproject.toml (L1-110), the CHANGELOG.md headings, docs/VENDOR-FACTS.md §7 (grep), scripts/validate_specs.py (grep), 01-core-port specs/core/value-files/spec.md (219), and 01's tasks, proposal and design (grep). From ../../RES/post-dualezustellung-sdk: scripts/key_tool.py (constants L246-260, `kinds`/`statements`/`assignments`/`value`/`numbers` L1286-1377, `write_variable` L1517-1536, `names_of`/`validate_place`/`shaped`/`align_place` L1988-2143), and python-dotenv 1.2.4 `dotenv/parser.py` (192) with its `py.typed` from that repo's .venv.
-Prior round: REVISE with two Majors (an escaped quote on a later line swallows names; the pre-commit mypy hook lacks python-dotenv) and four Nits.
+<!-- reviewed: sha256:8d1ab53c0ccf95a9 -->
+# Review: 03-dotenv-value-files, round 4
+Reviewed: proposal.md (98), design.md (323), specs/core/value-files/spec.md (174), tasks.md (181), .openspec.yaml (2), the round-3 review.md (61), and the revision diff /private/tmp/claude-501/s/949664490911/scratchpad/plan/diff-03-dotenv-value-files.patch (103). For context: 00-repo-foundation design.md (472) and tasks.md (326), plus a grep of 00's specs (the hook rule, the coverage floor). From 01-core-port: design.md L1-30, L215-234 and L300-334, and a grep of its tasks and proposal for the ported test names and its `uv add` wording. Also scripts/setup_git_secrets.sh (grep) and docs/ARCHITECTURE.md L257 and L298 (grep).
+Prior round: APPROVE with four Nits (no test for the backslash-parity rule; the digest and shape lists miss two inputs; §9's Why is stale; spec wording for several escaped quotes).
 
 ## Findings
-### N1 [Nit] The backslash-parity rule and one THEN have no test
-Where: design.md:101-103 (rule 3, third condition); tasks.md:58-65
-Problem: Rule 3 accepts a last row whose first quote follows an even number of backslashes. For `A="x`, `y\\"`, both the key tool and python-dotenv read `A` over two lines with the value `x`, LF, `y\\`. No listed test puts an even run of backslashes before the closing quote of a value over lines. An implementation that treats any backslash before the quote as an escape would pass every test and make such a value unreadable, which contradicts rule 3.
+### N1 [Nit] Task 1.2 adds the dependency by hand, not with `uv add` as 00's rule says
+Where: tasks.md:26-27 (task 1.2)
+Problem: 00 adds a bullet to AGENTS.md "Quality" (00 tasks.md:85-86): "a dependency, an extra or a type stub is added with `uv add`". Its spec scenario "A runtime dependency is added" says the same. Plans 01 (proposal.md:90, tasks.md:121) and 02 (tasks.md:14, 35) were brought in line with this wording. 03 still has the implementer edit `[project] dependencies` by hand and run `uv lock`. The result is the same lock, but this is now the one plan of the set that departs from the rule 00 writes into AGENTS.md.
+Required change: In task 1.2, write "run `uv add 'python-dotenv>=1.2.4,<1.3'`". Keep `uv lock --check` in Verify.
 
-Separately, task 2.1 describes `test_a_backslash_before_the_quote_keeps_the_lines_below_readable` as checking only "`B` read, `C` one value over its lines". The THEN of its scenario (spec.md:86) also says line 1 cannot be read.
-Required change: Add `A="x`, `y\\"`, `B=1` to a 2.1 test: `A` read over two lines with its value ending in two backslashes, `B` read, no line unreadable. Add "line 1 unreadable" to the parenthetical of the second test.
+### N2 [Nit] "With `.pre-commit-config.yaml` unchanged" has no command, and nothing checks that 00 is on `main`
+Where: tasks.md:7, 44, 88 (the preamble, task 2.1 and its Verify)
+Problem: The Verify of task 2.1 states a condition but gives no command for it. 03 now also relies on 00's local mypy hook. If 00 is not merged, `uv run pre-commit run mypy --all-files` fails on `import-not-found`. The plan forbids the only local fix (editing the hook) and gives no stop instruction. Linear's blocker (MAX-18 blocks MAX-7) makes this unlikely, but the task text does not catch it.
+Required change: Add `git diff main -- .pre-commit-config.yaml` prints nothing to the Verify of 2.1. In task 1.1, also check that 00 is on `main`, for example that `grep -n "uv run --frozen mypy" .pre-commit-config.yaml` finds the hook. If it does not, stop.
 
-### N2 [Nit] The lists of changed digests and of shapes miss two inputs
-Where: design.md:303-304 (Risks); design.md:311-313 (Migration Plan); proposal.md:49-54 ("Five shapes"); tasks.md:111-115 and 126-127 (the §13 and CHANGELOG text of 3.1)
-Problem: Risks and Migration say a digest changes only for a key held in row 1, 2 or 4. Two more inputs change one:
-- Row 3: a line the key tool read (value `'b'c`) is now unreadable, so a key held that way gets no digest.
-- Decision 4's `QUOTED` changes a value that the table does not list. `A="b\" # c"` was read as `b\` and is now read as `b\" # c`. The proposal's "five shapes" leave this out, and so do the §13 row and CHANGELOG line that task 3.1 writes from them.
+### N3 [Nit] The PEM test does not say which header it may spell
+Where: tasks.md:79 (`test_a_generated_pem_pair_is_read_and_kept_byte_for_byte`); spec.md:172
+Problem: The test builds `CERT` and `KEY` with "a `-----BEGIN` line". A literal private-key header line (`-----BEGIN`, a space, `PRIVATE KEY-----`; spelled apart here for the secret hooks) in the test source would fail three hooks at commit:
+- git-secrets' pattern `BEGIN[[:space:]]([A-Z]+[[:space:]])?PRIVATE[[:space:]]KEY-----` (scripts/setup_git_secrets.sh:7);
+- detect-secrets' private-key detector;
+- 00's new `detect-private-key` (00 design Decision 11).
 
-Both behaviours are specified and tested. Only the summaries are incomplete.
-Required change: Name row 3 in Risks and in the Migration Plan. Add the `A="b\" # c"` value change to the Decision 3 table (row 7) or to the proposal's list, so the records 3.1 writes are complete.
-
-### N3 [Nit] §9's "Why" will still say the statement parser is deleted
-Where: tasks.md:116-118 (3.1, the §9 bullet); docs/ARCHITECTURE.md:257; proposal.md:24-27
-Problem: The Why column of §9 says "deletes the statement parser". After this change, rule 3 still holds the key tool's span rule: `OPENING`, the scan of the inner rows, and the parity check on the closing quote. Rule 4 also parses again after each split. Task 3.1 rewrites what the row says is taken from python-dotenv, but not its Why. The proposal also says, in one sentence, that the search "is deleted" and that "its rule stays".
-Required change: Have 3.1 rewrite the Why as well. For example: python-dotenv decides one-line errors, where a quoted value ends, and the byte-order mark; keyrotator keeps the key tool's span rule so that no line is swallowed.
-
-### N4 [Nit] Spec wording for an opening line with several escaped quotes
-Where: spec.md:50
-Problem: "An opening line whose only second quote is escaped SHALL be unreadable" does not cover `A="x\"y\"`, where every second quote is escaped. Rules 3 and 4 make that line unreadable, but the spec does not say so.
-Required change: Write "An opening line whose every second quote of its kind is escaped SHALL be unreadable."
+The gate catches it, but the implementer then has to pick a workaround on the spot, and AGENTS.md forbids silencing a check.
+Required change: In the test description, say that both values use a label the hooks allow (for example `CERTIFICATE`), or that the label is assembled at run time. The source must never hold `BEGIN … PRIVATE KEY`.
 
 ## Previous findings
-- M1 (round 2): fixed. Option (a) is applied throughout:
-  - Rule 3 adds the inner-row condition and the parity of the closing quote; rule 4 lists both.
-  - The Goals, the table note, the proposal and the requirement text are aligned.
-  - Three scenarios and four tests are added, and the six-line file is written and validated.
-  - I traced python-dotenv 1.2.4's grammar against rule 3. A readable statement over several lines now spans exactly the key tool's rows. A line ending in a backslash cannot carry an escape over into the next row's quote. Every other statement over several lines is split to its first row, so the §13 claim "no shape loses a line" now holds.
-- M2 (round 2): fixed. Task 2.1 adds `python-dotenv==…` to the mypy hook in the same commit as the import, verified by `uv run pre-commit run mypy --all-files`, and Impact lists `.pre-commit-config.yaml`. The hook checks only `keyrotator` and the planner guard (`.pre-commit-config.yaml:27-30`), so the test import in 1.2 does not trip it. python-dotenv ships `py.typed`.
-- N1 (round 2): fixed. Rule 3 matches `OPENING` on the first row without outer blanks, tested by `test_an_indented_opening_line_opens_a_value_over_lines`.
-- N2 (round 2): fixed. The spec covers only validate, `kinds` and a write, and the Non-Goals and Decision 6 say there is no promise for `align`.
-- N3 (round 2): fixed. Rule 1 does not call `parse_stream` for no rows, and the CR LF write test covers an empty file and `statements("")`.
-- N4 (round 2): fixed. Row 4 lists `A="x\"y` with the key tool's value `"x\"y`.
-
-Scenario coverage: the spec has 31 scenarios and the table has 31 rows, one for each. Every test is named in the task that makes it pass, and every name matches 01's tasks or task 2.1, 2.2 or 2.3.
-- 13 tests fail on the key tool's parser: told once, the comment right after the quote on one line and on a later line, the escaped quote on one line, a backslash before the first quote of a later line, the backslash before the quote on one line and above a value over lines, a quote closed early, the four byte-order-mark tests, and the CR LF text.
-- The other 18 pin behaviour, and each fails under a specific wrong splitter:
-  - Without the inner-row condition: both escaped-inner-line reads and the write beside them.
-  - Without the `OPENING` condition: the backslash write.
-  - Without rule 4: text after the closing quote on a later line.
-  - Numbering by `original.line`: the three line-number tests.
-  - Dropping raw blanks: the indented comment and line of blanks.
-  - Calling `parse_stream` on an empty text: the empty-file part of the CR LF write.
-  - Changing a value's bytes: the PEM pair.
-  - A wrong `QUOTED` or `write_variable`: the six ported or 01 tests.
+- N1 (round 3): still open. Task 2.1 still has no `A="x`, `y\\"`, `B=1` case, and the parenthetical of `test_a_backslash_before_the_quote_keeps_the_lines_below_readable` (tasks.md:66) still leaves out "line 1 unreadable".
+- N2 (round 3): still open. Risks (design.md:304) still names rows 1, 2 and 4, and the Migration Plan (design.md:312-313) names rows 1, 4 and 2. Neither names row 3. The `A="b\" # c"` value change is still not in the proposal's "Five shapes" (proposal.md:50-55).
+- N3 (round 3): still open. Task 3.1's §9 bullet (tasks.md:117-119) does not rewrite the Why, and docs/ARCHITECTURE.md:257 still says "deletes the statement parser".
+- N4 (round 3): still open. spec.md:50 still reads "whose only second quote is escaped".
 
 ## Summary
-The revision fixes both Majors and all four Nits of round 2. The splitter is now fully decided: python-dotenv finds the boundaries, the key tool's span rule decides when a value runs over lines, and the result matches the key tool everywhere except the six rows named in the table. The tests cover the rows that differ. What remains is documentation and one missing test: the parity case, the two inputs missing from the digest and shape lists, and §9's stale "deletes the statement parser". None of these blocks.
+The revision does what it set out to do, and it matches 00:
+- The `additional_dependencies` edit is gone from proposal.md, design.md Decision 8 and task 2.1.
+- The statements about 00 are accurate: hooks run through `uv run --frozen`, no `additional_dependencies`, `ruff format --check .` in `make lint`, twenty ruff families, strict mypy, a floor of 90 % that `fail_under` applies whenever coverage is measured. The decisions cited are 00's 2, 5, 6, 7 and 8.
+- 00's follow-up grep for `additional_dependencies` finds only lines that state there are none.
+- Nothing round 3 approved is changed.
+- The Scenario coverage table still has 31 rows for the 31 scenarios, one each. Every test it names is in task 1.2, 2.1, 2.2 or 2.3, or is a ported test whose name matches 01's table.
+
+The biggest remaining risk is still documentation: the four round-3 Nits and the three above. None of them blocks.
 
 VERDICT: APPROVE

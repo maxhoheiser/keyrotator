@@ -18,6 +18,10 @@ See proposal.md, Why. The state this change builds on:
   into its store
   (`tests/unit/test_update.py::TestAWholeFileIntoItsStore::test_a_value_that_spans_lines_goes_to_the_store_whole`): 38
   in all. Steps run through `steps.dispatch(config, words)`.
+- **00 on `main`** (MAX-18 blocks MAX-7): the hooks run ruff and mypy from `uv.lock` in the project's environment with
+  no `additional_dependencies`, `make lint` adds `ruff format --check .`, ruff selects 00's twenty families, mypy is
+  strict, and CI's `Unit Tests` holds `keyrotator/` to a coverage floor of 90 % (00's design, Decisions 2, 5, 6, 7 and
+  8).
 - **01's spec.** 01's delta of `core/value-files` states the key tool's reading. This change renames "A value is
   read as a run reads it" (a run decodes escapes, this reading does not), modifies it and three more ("A value file is
   read by name and its other lines by number", "A quoted value may span lines", "One variable is written in place"),
@@ -271,13 +275,10 @@ keyrotator (Dependabot's or a person's) raises the cap, and its file tests and t
 `Fix:` so CD cuts a release (a `Chore:` cuts none); the consumer then moves its keyrotator tag and its python-dotenv in
 one pull request, since Dependabot does not follow git tags (§10).
 
-pre-commit's mypy hook runs in an environment of its own, its `args` leave out `--ignore-missing-imports`, and
-`[tool.mypy]` ignores no missing import: once `files.py` imports `dotenv.parser`, the hook needs the package by name.
-Task 2.1, the first task that imports it, gives the hook `additional_dependencies` `python-dotenv==<the version
-uv.lock holds>` beside 01's `keyring==…` (01's task 6.1), and proves it with `uv run pre-commit run mypy --all-files`;
-`make lint` runs the project's own venv and cannot catch a missing hook dependency. The pin gives mypy the package's
-types and nothing else, so a lock that Dependabot moves to a later 1.2.x patch leaves the hook one patch behind
-until a pull request moves it, as keyring's pin does; mypy still finds the module.
+`[tool.mypy]` ignores no missing import, so mypy needs the package once `files.py` imports `dotenv.parser`. Since 00
+the mypy hook runs `uv run --frozen mypy` in the project's environment and no hook declares `additional_dependencies`
+(00's design, Decision 6), so the dependency of task 1.2 reaches the hook as it reaches `make lint`, at the version
+`uv.lock` holds; task 2.1, the first task that imports it, proves it with `uv run pre-commit run mypy --all-files`.
 
 ### 9. The blocks copied from 01 are copied again at apply time
 

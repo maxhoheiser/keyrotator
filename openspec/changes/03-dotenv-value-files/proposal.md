@@ -14,7 +14,8 @@ splits one breaks its `check` and `push`.
 
 Board step **03** (`03-dotenv-value-files`, Linear **MAX-7** "03 · Value files on python-dotenv", milestone **M0
 Core**). It depends on **01** (`01-core-port`, MAX-5), which ports the key tool's parser and its tests into
-`keyrotator/files.py`; it blocks **12** (`12-release-0-1-0`, MAX-16).
+`keyrotator/files.py`, and on **00** (`00-repo-foundation`, MAX-18), whose hooks run from `uv.lock`; it blocks **12**
+(`12-release-0-1-0`, MAX-16).
 
 ## What Changes
 
@@ -79,10 +80,8 @@ None.
 
 - Code: `keyrotator/files.py` (`_rows`, `parsed`, `statements`, `assignments`, `numbers`, `names_of`, `kinds`,
   `shaped`'s reading, `QUOTED`); `write_variable` and every caller keep their signatures. No other module changes.
-- Configuration: `.pre-commit-config.yaml`, where the mypy hook's `additional_dependencies` gain
-  `python-dotenv==<the version uv.lock holds>` beside keyring: the hook's own environment has neither, and its `args`
-  leave out `--ignore-missing-imports` (design.md Decision 8).
-- Dependencies: `pyproject.toml` `dependencies` gains `python-dotenv>=1.2.4,<1.3`; `uv.lock` is regenerated. The core
+- Dependencies: `pyproject.toml` `dependencies` gains `python-dotenv>=1.2.4,<1.3`; `uv.lock` is regenerated, and
+  `.pre-commit-config.yaml` stays as it is, since 00's mypy hook runs in the project's environment. The core
   still runs under `uvx` in a repository with no Python (ARCHITECTURE §3). A Python consumer's own python-dotenv stays
   below 1.3 until keyrotator widens the range (design.md, Decision 8).
 - Tests: the ported file tests unchanged; new tests for the shapes, for an escaped quote on an inner line, for line
