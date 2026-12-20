@@ -4,9 +4,11 @@ dmux menu and ``make`` run them.
 Each assertion guards a failure nobody sees until it costs: a deny rule dropped from the session settings lets a
 session merge or read a value file; an attribution left on signs every commit; a dmux merge hook that no longer
 refuses merges into ``main`` without a pull request; a ``.gitignore`` line lost lets ``git add -A`` stage a value file,
-the ledger or a key file; a pull-request template that no longer starts with the Linear line leaves the issue
-unlinked. The ignore rules are asked of git in a repository the test builds under its temporary directory, with the
-user's and the system's git configuration kept out, so only the checkout's ``.gitignore`` answers.
+the ledger or a key file; a git-secrets setup that registers a pattern again on each run grows the configuration on
+every ``make prepare``; a pull-request template that no longer starts with the Linear line leaves the issue
+unlinked. Git is asked in a repository the test builds under its temporary directory, with the user's and the
+system's git configuration kept out, so only the checkout's ``.gitignore`` answers; the setup script runs against a
+stand-in ``git-secrets`` first on ``PATH``.
 """
 
 from __future__ import annotations
@@ -25,6 +27,18 @@ SETTINGS = ROOT / ".claude" / "settings.json"
 PRE_MERGE = ROOT / ".dmux-hooks" / "pre_merge"
 GITIGNORE = ROOT / ".gitignore"
 TEMPLATE = ROOT / ".github" / "pull_request_template.md"
+SETUP_GIT_SECRETS = ROOT / "scripts" / "setup_git_secrets.sh"
+
+STAND_IN_GIT_SECRETS = """#!/bin/bash
+# A stand-in for git-secrets: `--add -- <pattern>` registers the pattern in the repository's git configuration, as
+# git-secrets does without --global. Every call is recorded.
+echo "$*" >> "$GIT_SECRETS_CALLS"
+if [ "$#" -eq 3 ] && [ "$1" = "--add" ] && [ "$2" = "--" ]; then
+  exec git config --add secrets.patterns "$3"
+fi
+echo "unexpected git-secrets call: $*" >&2
+exit 2
+"""
 
 DENIED = [
     "Bash(gh pr merge *)",
@@ -98,6 +112,30 @@ def test_value_files_the_ledger_and_key_files_are_ignored(repo: Path) -> None:
     answers = {path: git(repo, "check-ignore", "-q", path).returncode for path in IGNORED + NOT_IGNORED}
 
     assert answers == {path: 0 for path in IGNORED} | {path: 1 for path in NOT_IGNORED}, answers
+
+
+def test_the_git_secrets_patterns_are_registered_once(repo: Path, tmp_path: Path) -> None:
+    """``make git-secrets`` runs on every ``make prepare``: a second run must not register a pattern twice."""
+    bin_dir, calls = tmp_path / "bin", tmp_path / "git-secrets-calls"
+    bin_dir.mkdir()
+    stand_in = bin_dir / "git-secrets"
+    stand_in.write_text(STAND_IN_GIT_SECRETS, encoding="utf-8")
+    stand_in.chmod(0o755)
+    env = git_env(tmp_path) | {
+        "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+        "GIT_SECRETS_CALLS": str(calls),
+    }
+
+    runs = [
+        subprocess.run(["bash", str(SETUP_GIT_SECRETS)], cwd=repo, env=env, capture_output=True, text=True, check=False)
+        for _ in range(2)
+    ]
+    patterns = git(repo, "config", "--local", "--get-all", "secrets.patterns").stdout.splitlines()
+
+    assert [run.returncode for run in runs] == [0, 0], [run.stderr for run in runs]
+    assert len(patterns) == 3, patterns
+    assert len(set(patterns)) == 3, patterns
+    assert len(calls.read_text(encoding="utf-8").splitlines()) == 3
 
 
 def test_the_pull_request_template_starts_with_the_linear_line() -> None:

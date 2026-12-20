@@ -49,7 +49,7 @@ changes).
       removing the `*.pem` line of `.gitignore` fails the third, and removing the new `is_docs` arm fails
       `test_a_code_path_alone_runs_everything[.claude/settings.json]` (each reverted); `grep -n test_repo_rules
       AGENTS.md docs/TESTING.md` finds a line in each.
-- [ ] 1.2 Test: add `test_the_git_secrets_patterns_are_registered_once` to `tests/unit/test_repo_rules.py` (spec "The
+- [x] 1.2 Test: add `test_the_git_secrets_patterns_are_registered_once` to `tests/unit/test_repo_rules.py` (spec "The
       git-secrets patterns are registered once"): in a repository it creates with `git init` under `tmp_path`, with the
       isolated git environment of 1.1, it writes a stand-in `git-secrets` into a `bin/` folder under `tmp_path` (after
       the stand-in `gh` of `test_ci_workflows.py`) that appends each call to a file and implements `--add -- <pattern>`
