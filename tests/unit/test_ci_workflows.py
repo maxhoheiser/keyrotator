@@ -426,6 +426,7 @@ def run_step(
         env={**base, "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary), **env},
         capture_output=True,
         text=True,
+        check=False,
     )
     outputs = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
     return result.returncode, result.stdout, result.stderr, outputs

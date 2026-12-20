@@ -94,7 +94,7 @@ changes).
 
 ## 3. The ruff rule set
 
-- [ ] 3.1 Refactor: fix the three findings of today's tests that the wider rule set raises and no ignore answers
+- [x] 3.1 Refactor: fix the three findings of today's tests that the wider rule set raises and no ignore answers
       (design.md Decision 4): `check=False` on the `subprocess.run` calls of `tests/unit/test_ci_workflows.py`
       (`run_step`) and `tests/unit/test_classify_changes.py` that read the exit code themselves, and
       `next(iter(bump_map))` in `tests/unit/test_commit_gate.py`.

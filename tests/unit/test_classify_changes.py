@@ -124,6 +124,7 @@ def classify(repo: Path, **env: str) -> tuple[str, str]:
         env={**git_env(repo.parent), "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary), **env},
         capture_output=True,
         text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stderr
     return output.read_text(encoding="utf-8"), summary.read_text(encoding="utf-8")

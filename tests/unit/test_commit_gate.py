@@ -213,4 +213,4 @@ def test_a_breaking_marker_bumps_the_major_version() -> None:
     assert settings["major_version_zero"] is False
     assert settings["update_changelog_on_bump"] is False
     assert bump_map["^.+!$"] == "MAJOR"
-    assert list(bump_map)[0] == "^.+!$", "the MAJOR rule must be read before the prefix rules"
+    assert next(iter(bump_map)) == "^.+!$", "the MAJOR rule must be read before the prefix rules"
