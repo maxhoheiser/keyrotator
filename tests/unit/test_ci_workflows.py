@@ -225,6 +225,22 @@ def test_the_audit_runs_uv_audit_over_the_lock() -> None:
     assert "environment" not in audit
 
 
+def test_dependabot_updates_each_ecosystem_weekly_after_the_cooldown() -> None:
+    """A version update waits two weeks after its release; a security update is the repository's setting and waits
+    for nothing."""
+    config = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+    updates = {update["package-ecosystem"]: update for update in config["updates"]}
+
+    assert list(updates) == ["uv", "github-actions", "pre-commit"]
+    for ecosystem, update in updates.items():
+        assert update["schedule"] == {"interval": "weekly", "day": "monday"}, ecosystem
+        assert update["cooldown"] == {"default-days": 14}, ecosystem
+    assert [update["commit-message"]["prefix"] for update in updates.values()] == ["Chore", "CI", "Chore"]
+    assert updates["uv"]["groups"] == {"dev-tools": {"dependency-type": "development"}}
+    assert updates["github-actions"]["groups"] == {"actions": {"patterns": ["*"]}}
+    assert updates["pre-commit"]["groups"] == {"hooks": {"patterns": ["*"]}}
+
+
 def test_the_classifier_runs_with_the_event_values_from_env() -> None:
     changes = jobs("ci.yml")["changes"]
 

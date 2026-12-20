@@ -1,8 +1,12 @@
-# Dependency updates for the two ecosystems of this package, weekly, as in res-microservices.
+# Version updates for the three ecosystems of this package, weekly, as in res-microservices.
 #
 # `cooldown` is the two-week rule: a release is not considered until fourteen days after it was published, so a
-# pull request proposes the newest version that is already old enough. It covers version updates only: a security
-# update is opened at once, so a fix is not held back.
+# pull request proposes the newest version that is already old enough. It covers version updates only.
+#
+# Security updates are no part of this file: they are a setting of the repository (Settings, Advanced Security,
+# Dependabot alerts and Dependabot security updates), and a security update skips the cooldown, so a fix is not held
+# back. `pre-commit` gets version updates only; the hooks whose tools matter for a vulnerability run from uv.lock,
+# which the `uv` ecosystem's security updates cover.
 #
 # `uv` takes the place of the `npm` entry in res-microservices, the Python packages being the only dependencies here.
 # A security update takes the prefix of its ecosystem, and `Chore` is not in `bump_pattern`, so merging one cuts no
@@ -34,5 +38,20 @@ updates:
       prefix: "CI"
     groups:
       actions:
+        patterns:
+          - "*"
+
+  # The remote hooks left in .pre-commit-config.yaml: pre-commit-hooks, actionlint and uv-pre-commit.
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: "Chore"
+    groups:
+      hooks:
         patterns:
           - "*"

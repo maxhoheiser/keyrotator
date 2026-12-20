@@ -202,7 +202,7 @@ changes).
       only in its advisory link, `https://nvd.nist.gov/vuln/detail/CVE-2024-35195`); the same command with
       `--service-url http://127.0.0.1:9/`, a closed loopback port, exits 2; the folder is removed. The pull request
       quotes both exit codes.
-- [ ] 8.2 CI: add the `pre-commit` ecosystem to `.github/dependabot.yml` (design.md Decision 10: weekly on Monday,
+- [x] 8.2 CI: add the `pre-commit` ecosystem to `.github/dependabot.yml` (design.md Decision 10: weekly on Monday,
       `cooldown.default-days: 14`, prefix `Chore`, one group `hooks` with the pattern `*`); its header comment says that
       security updates are a repository setting and skip the cooldown. Add
       `test_dependabot_updates_each_ecosystem_weekly_after_the_cooldown` to `tests/unit/test_ci_workflows.py` (exactly
