@@ -17,7 +17,7 @@ changes).
 
 ## 1. Pin what the scaffolding already does
 
-- [ ] 1.1 Test: add `tests/unit/test_repo_rules.py`, the harness test of the session settings, the dmux merge hook,
+- [x] 1.1 Test: add `tests/unit/test_repo_rules.py`, the harness test of the session settings, the dmux merge hook,
       `.gitignore` and the pull-request template, and count the three files it reads as code (design.md Decision 1):
       `test_the_session_settings_deny_merges_and_value_files_and_drop_attribution` (`.claude/settings.json` read with
       `json`: the deny list holds `Bash(gh pr merge *)`, `Bash(gh api */merge*)`, `Bash(gh api *mergePullRequest*)`,

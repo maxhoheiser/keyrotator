@@ -35,7 +35,6 @@ DOCS_PATHS = [
     ".opencode/agents/planner.md",
     "opencode.json",
     ".dmux.defaults.json",
-    ".github/pull_request_template.md",
     ".vscode/settings.json",
 ]
 
@@ -54,6 +53,9 @@ CODE_PATHS = [
     "tests/unit/fixtures/openspec_validate/clean.json",
     "keyrotator/__init__.py",
     ".claude/hooks/planner-guard.py",
+    ".claude/settings.json",
+    ".dmux-hooks/pre_merge",
+    ".github/pull_request_template.md",
     ".github/dependabot.yml",
     "pyproject.toml",
     "uv.lock",

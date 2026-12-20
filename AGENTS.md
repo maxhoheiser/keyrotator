@@ -92,6 +92,16 @@ keyrotator/
 ├── __init__.py       # __version__ from the installed distribution; the public API arrives with the planned changes
 └── py.typed
 tests/unit/           # credential-free: the harness tests today, the package's tests as they arrive
+├── test_package.py         # the package: __version__
+├── test_repo_rules.py      # harness: the session settings, the dmux merge hook, .gitignore, the PR template
+├── test_commit_gate.py     # harness: the pre-commit hooks, the make targets, the commit scheme
+├── test_ci_workflows.py    # harness: the workflows, the required checks, CD's proof and tag steps
+├── test_classify_changes.py  # harness: the docs-only classifier
+├── test_review_workflow.py # harness: the review on request and PR Agent
+├── test_planner_guard.py   # harness: the planner's hook
+├── test_validate_specs.py  # harness: make specs
+├── test_post_review.py     # harness: the review's poster
+└── test_release_docs.py    # harness: README.md and CHANGELOG.md
 scripts/
 ├── post_review.py    # the review's poster (review.yml runs the base branch's copy)
 ├── validate_specs.py # make specs: strict OpenSpec validation plus the review record of every change
@@ -296,7 +306,8 @@ Every piece of text that reaches GitHub goes through a **file**, never through a
    entry, never invented.
 5. A docs-only PR skips `Build Package` and `Unit Tests` (`scripts/ci/classify-changes.sh` holds the list). A unit
    test that starts reading a file on that list moves it to code in the same PR and extends
-   `tests/unit/test_classify_changes.py`.
+   `tests/unit/test_classify_changes.py`. `.claude/settings.json`, `.dmux-hooks/` and the pull-request template are
+   code for that reason: `tests/unit/test_repo_rules.py` reads them.
 
 ---
 
