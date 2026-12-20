@@ -17,7 +17,10 @@ with a value the test generates before it answers, so no value is committed and 
 Every test of a path that handles a value asserts that the captured output, the ledger, any exception and every
 recorded command line hold none of the values it generated. A ported hausmeister test keeps its name and its
 assertions but for what design.md Decision 14 lists. One commit per task, each passing
-`make lint && uv run pytest tests/unit -q && make specs`.
+`make lint && uv run pytest tests/unit -q && make specs` under 00's rules (design.md Context): a finding of its ruff
+families in the ported code is fixed, or answered by a per-file ignore or a `# noqa: <code>` with its reason in the
+comment line above, and CI's `Unit Tests` holds `keyrotator/` to 00's coverage floor of 90 % on each pull request,
+whose last gate task runs `uv run pytest tests/unit -q --cov=keyrotator`; one below it adds tests.
 
 Three pull requests (design.md Decision 15): **A** is sections 0 to 4 (`Part of MAX-13`), **B** sections 5 to 7
 (`Part of MAX-13`), **C** sections 8 and 9 (`Closes MAX-13`). Each is opened as a draft and handed to review as
@@ -67,9 +70,8 @@ Three pull requests (design.md Decision 15): **A** is sections 0 to 4 (`Part of 
 
 - [ ] 2.1 Chore: add the extra `neon` (`boto3`, `psycopg[binary]`) to `pyproject.toml`, and to the dev group
       `keyrotator[neon]` and the boto3 type stubs for S3, `types-boto3[s3]` (name and version checked on PyPI);
-      update `uv.lock`. In `.pre-commit-config.yaml` give the mypy hook `additional_dependencies: [boto3==<v>,
-      psycopg[binary]==<v>, types-boto3[s3]==<v>]`, each `<v>` the version `uv.lock` holds: the hook's own
-      environment sees none of the dev group (design.md Decision 1).
+      update `uv.lock`. `.pre-commit-config.yaml` stays as it is: since 00 the mypy hook runs in the project's
+      environment, dev group included (design.md Decision 1).
       Verify: `uv lock --check` and `uv sync --frozen --group dev` succeed; `uv run python -c "import boto3, psycopg"`
       exits 0; `uv run pytest tests/unit/test_package.py -q -k extras`: the extra `neon` names `boto3` and
       `psycopg[binary]`; `make lint` (mypy) and `uv run pre-commit run mypy --all-files` pass.
@@ -207,7 +209,8 @@ Three pull requests (design.md Decision 15): **A** is sections 0 to 4 (`Part of 
       Verify: `grep -n "neon_libraries" docs/ARCHITECTURE.md AGENTS.md`, `grep -n "SystemClock" docs/ARCHITECTURE.md`,
       `grep -n "neon\]" README.md` and `grep -n "libraries" docs/TESTING.md` find each;
       `uv run pytest tests/unit/test_release_docs.py -q` passes.
-- [ ] 4.2 Run `make lint`, `uv run pytest tests/unit -q` and `make specs` on pull request A's last commit; all green.
+- [ ] 4.2 Run `make lint`, `uv run pytest tests/unit -q` and `make specs` on pull request A's last commit; all green;
+      `uv run pytest tests/unit -q --cov=keyrotator` meets 00's floor of 90 %.
 
 ## 5. Logfire facts (pull request B)
 
@@ -269,7 +272,8 @@ Three pull requests (design.md Decision 15): **A** is sections 0 to 4 (`Part of 
       AGENTS.md Code Structure (`logfire.py`, its tests and fixtures); CHANGELOG `## Unreleased` / `### Added`.
       Verify: `grep -n "API keys that may send or query" docs/ARCHITECTURE.md` and `grep -n "logfire\]" README.md` find
       each; `uv run pytest tests/unit/test_release_docs.py -q` passes.
-- [ ] 7.2 Run `make lint`, `uv run pytest tests/unit -q` and `make specs` on pull request B's last commit; all green.
+- [ ] 7.2 Run `make lint`, `uv run pytest tests/unit -q` and `make specs` on pull request B's last commit; all green;
+      `uv run pytest tests/unit -q --cov=keyrotator` meets 00's floor of 90 %.
 
 ## 8. Gemini (pull request C)
 
@@ -309,7 +313,8 @@ Three pull requests (design.md Decision 15): **A** is sections 0 to 4 (`Part of 
       tests and fixtures); CHANGELOG `## Unreleased` / `### Added`.
       Verify: `grep -n "gemini\]" README.md docs/ARCHITECTURE.md` finds each; `uv run pytest
       tests/unit/test_release_docs.py -q` passes.
-- [ ] 9.2 Run `make lint`, `uv run pytest tests/unit -q` and `make specs`; all green.
+- [ ] 9.2 Run `make lint`, `uv run pytest tests/unit -q` and `make specs`; all green; `uv run pytest tests/unit -q
+      --cov=keyrotator` meets 00's floor of 90 %.
 
 ## Scenario coverage
 

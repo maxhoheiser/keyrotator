@@ -20,6 +20,10 @@ See proposal.md, Why. The state this change builds on:
   connections and `seams.clock` (02's design, Decision 6: `Seams` has four required fields, `runner`, `ask`,
   `keychain` and `clock`, the clock 02's `safety.Clock` of `now()` and `sleep(seconds)`); and `Config.environment`
   (ARCHITECTURE §4). `lint` reads the parsed table and builds no entry.
+- **00 on `main`** (MAX-18 blocks MAX-13): the hooks run ruff and mypy from `uv.lock` in the project's environment with
+  no `additional_dependencies`; ruff selects 00's twenty families, every exception a per-file ignore or a coded `noqa`
+  with its reason; mypy is strict; CI's `Unit Tests` holds `keyrotator/` to a coverage floor of 90 % (00's design,
+  Decisions 2, 4, 5, 6 and 8).
 - **hausmeister's `scripts/rotate_keys.py`** (read, never run), the source of the port: `NeonProjectKey` (L295-L329),
   `GeminiKey` (L332-L385), `NeonStorageKey` (L388-L454) with `s3_client` (L270-L281), `NeonRolePassword`
   (L457-L536) with `reset` (L1799-L1928), `password_line` and `password_in_url` (L1711-L1726), `postgres_parameters`,
@@ -87,14 +91,12 @@ its legacy one, and the extra `s3` adds the S3 client's types (verified: context
 `mypy_boto3_builder/package_data.py` and `generators/base_generator.py`); task 2.1 checks the name and version on PyPI
 when it adds them. `psycopg` ships its own types.
 
-**The pre-commit mypy hook.** `.pre-commit-config.yaml` runs `mirrors-mypy` over `keyrotator` in an environment of its
-own, on every commit and in CI's pre-commit job, and `[tool.mypy]` has no `ignore_missing_imports`. That environment
-sees none of the dev group, so once `providers/neon_libraries.py` imports `boto3`, `botocore` and `psycopg`, it reports
-`import-not-found` and every later commit fails its hook. Task 2.1 adds `boto3`, `psycopg[binary]` and
-`types-boto3[s3]` to the hook's `additional_dependencies`, each at the version `uv.lock` holds (pip brings botocore
-and its stubs with them), as 01 adds keyring there (01 task 6.1); task 2.2 runs `uv run pre-commit run mypy
---all-files` once the submodule exists. *Rejected:* `ignore_missing_imports` for the three: the submodule's calls would
-go unchecked, which is where a wrong keyword of `boto3.client` or `psycopg.connect` would hide.
+**The pre-commit mypy hook.** Since 00 it runs `uv run --frozen mypy` in the project's environment, which `uv run`
+syncs with the dev group, and no hook declares `additional_dependencies` (00's design, Decision 6); `[tool.mypy]` has
+no `ignore_missing_imports`. So the dev group's `keyrotator[neon]` and `types-boto3[s3]` reach the hook as they reach
+`make lint`, at the versions `uv.lock` holds, with no edit of `.pre-commit-config.yaml`; task 2.2 runs `uv run
+pre-commit run mypy --all-files` once the submodule exists. *Rejected:* `ignore_missing_imports` for the three: the
+submodule's calls would go unchecked, which is where a wrong keyword of `boto3.client` or `psycopg.connect` would hide.
 
 ### 2. Without the extra: the library calls live in a submodule loaded on use (ARCHITECTURE §3, §5.3; 02's design, Decision 5; a decision-log entry)
 
@@ -514,6 +516,9 @@ and, of `TestTheLogfireKeys`, `test_each_holder_has_a_key_of_its_own_for_one_pro
 key and the Gemini key have no provider tests in hausmeister; tasks 3.1 and 8.3 write them.
 
 A ported test keeps its name and its assertions. What changes, and nothing else:
+- the findings 00's rules raise in a ported test, each fixed as `ruff rule <code>` says, the assertion checking what it
+  checked (`assert`, the processes a test starts and its placeholder tokens are answered by the tests' per-file ignore,
+  and `PT018` is ignored everywhere; 00's design, Decisions 3 and 4);
 - names: hausmeister's projects, branches, roles, applications, files, keychain items and keys become `project-1`,
   `br-1`, `role_x`, `example-app`, `.env.x`, `example-logfire-management` and `example-sdk-…`; a test that picked a
   key from hausmeister's `KEYS` (`storage-api-test`, `storage-storybook`, `logfire-ci`, `logfire-ui-test`) builds the
@@ -571,7 +576,7 @@ guide asks for. One change, three pull requests along the capabilities, each gre
 | C: Gemini | sections 8 and 9 | `Closes MAX-13` |
 
 B and C need the change's dependencies (01, 02 and 04), not A; they are opened in this order so that
-`pyproject.toml`, `uv.lock`, the pre-commit hook and the registry grow one vendor at a time.
+`pyproject.toml`, `uv.lock` and the registry grow one vendor at a time.
 
 ### 16. Blocks of an unarchived sibling are copied again at apply time (the owner's rule, 2026-12-19)
 

@@ -13,8 +13,9 @@ Logfire and Gemini extras of the package; reading the code shows that only Neon 
 pair's listing, `psycopg` for the password's sign-in), while Logfire is plain HTTPS and Gemini runs the `gcloud` CLI.
 
 Board step **08** (`08-neon-logfire-gemini`, Linear **MAX-13** "08 · Neon, Logfire and Gemini extras", milestone
-**M1 Connectors**). It depends on **02** (`02-toml-table-and-cli`, MAX-6) and on **04** (`04-rotation-stages`, MAX-8;
-in Linear MAX-8 blocks MAX-13), and through them on **01**: the role password's renewal writes its new password
+**M1 Connectors**). It depends on **02** (`02-toml-table-and-cli`, MAX-6), on **04** (`04-rotation-stages`, MAX-8;
+in Linear MAX-8 blocks MAX-13) and on **00** (`00-repo-foundation`, MAX-18 blocks MAX-13: the hooks run from
+`uv.lock`), and through them on **01**: the role password's renewal writes its new password
 through 04's ledger, `files_version` and `note(…, "pending")`, with no fallback to 01's. It blocks **10**
 (`10-live-suite`, MAX-15).
 
@@ -66,8 +67,8 @@ through 04's ledger, `files_version` and `note(…, "pending")`, with no fallbac
   default, so every `Answer` built today still builds), an empty list told apart from no list (Decision 10), for
   Logfire's list of keys.
 - No module but `providers/neon_libraries.py` imports `boto3`, `botocore`, `psycopg` or that submodule, which a test
-  reads with `ast` over the whole package (Decision 2); the pre-commit mypy hook gets `boto3`, `psycopg[binary]` and the
-  S3 stubs (Decision 1).
+  reads with `ast` over the whole package (Decision 2); the dev group's `keyrotator[neon]` and S3 stubs reach the mypy
+  hook, which runs in the project's environment since 00, with no edit of `.pre-commit-config.yaml` (Decision 1).
 - 87 of hausmeister's 99 tests of these providers are ported under their names, with neutral names in place of its
   projects, branches, roles and keys; one that reads hausmeister's own role script is replaced by a test of the
   table's field; the 11 that check hausmeister's own table stay there.
@@ -94,8 +95,7 @@ through 04's ledger, `files_version` and `note(…, "pending")`, with no fallbac
 - Code: `keyrotator/providers/neon.py`, `neon_libraries.py`, `logfire.py`, `gemini.py`; `steps.reset`, the routing in
   `steps.rotate` and `patient_probe`'s clock in `keyrotator/steps.py`; the registry entries in `keyrotator/table.py`;
   `Answer` and `ask` in `keyrotator/safety.py`; `pyproject.toml` and `uv.lock` (extras, dev group, the boto3 type
-  stubs); `.pre-commit-config.yaml` (the mypy hook's `additional_dependencies`: `boto3`, `psycopg[binary]`,
-  `types-boto3[s3]`).
+  stubs).
 - Tests: `tests/unit/test_neon_extra.py`, `test_neon_libraries.py`, `test_neon_project_key.py`,
   `test_neon_storage_key.py`, `test_neon_role_password.py`, `test_logfire.py`, `test_gemini.py`,
   `test_vendor_fixtures.py`, additions to `test_table.py`, `test_safety.py` and `test_package.py`; fixtures under
