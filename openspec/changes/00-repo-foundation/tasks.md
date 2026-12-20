@@ -60,7 +60,7 @@ changes).
       `PATH` where the script calls a tool.
       Verify: `uv run pytest tests/unit/test_repo_rules.py -q -k git_secrets` passes; deleting `is_registered
       "$pattern" ||` from the script fails it (reverted); `grep -n stand-in docs/TESTING.md` finds §1's line.
-- [ ] 1.3 Test: add `test_the_pre_commit_job_runs_every_hook_and_checks_the_commits` to
+- [x] 1.3 Test: add `test_the_pre_commit_job_runs_every_hook_and_checks_the_commits` to
       `tests/unit/test_ci_workflows.py`: the step `Run git-secrets` runs `git secrets --pre_commit_hook > /dev/null
       2>&1` inside `if !`; the step `Run the other pre-commit hooks` has `env` `{"SKIP": "git-secrets"}` and runs
       `uv run pre-commit run --all-files`; the step `Check the commit messages` has

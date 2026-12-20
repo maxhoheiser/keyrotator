@@ -174,6 +174,20 @@ def test_the_other_required_jobs_always_run(job_id: str) -> None:
     assert "if" not in job, f"{job_id} has the condition {job['if']!r}"
 
 
+def test_the_pre_commit_job_runs_every_hook_and_checks_the_commits() -> None:
+    """git-secrets prints the whole matching line, so it runs in a silent step of its own; every other hook runs with
+    `--all-files`; and `pre-commit run` leaves out the commit-msg stage, so the commits get a check of their own."""
+    secrets = commands(step_named("ci.yml", "pre-commit", "Run git-secrets"))
+    hooks = step_named("ci.yml", "pre-commit", "Run the other pre-commit hooks")
+    messages = step_named("ci.yml", "pre-commit", "Check the commit messages")
+
+    assert secrets[0] == "if ! git secrets --pre_commit_hook > /dev/null 2>&1; then", secrets
+    assert hooks["env"] == {"SKIP": "git-secrets"}
+    assert commands(hooks) == ["uv run pre-commit run --all-files"]
+    assert messages["if"] == "github.event_name == 'pull_request'"
+    assert any("cz check --rev-range" in command for command in commands(messages)), commands(messages)
+
+
 def test_the_classifier_runs_with_the_event_values_from_env() -> None:
     changes = jobs("ci.yml")["changes"]
 
