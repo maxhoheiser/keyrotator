@@ -28,10 +28,10 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
 WORKFLOW_FILES = sorted(path.name for path in WORKFLOWS.glob("*.yml"))
 
-# The six required checks of the `main` ruleset: every job of ci.yml but `changes`.
-REQUIRED_CHECKS = ["Build Package", "Ruff Lint", "Mypy", "Unit Tests", "OpenSpec", "Pre-commit"]
+# The seven required checks of the `main` ruleset: every job of ci.yml but `changes`.
+REQUIRED_CHECKS = ["Build Package", "Ruff Lint", "Mypy", "Unit Tests", "OpenSpec", "Pre-commit", "Dependency Audit"]
 GATED_JOBS = ["build", "unit-tests"]
-ALWAYS_RUN_JOBS = ["lint", "typecheck", "specs", "pre-commit"]
+ALWAYS_RUN_JOBS = ["lint", "typecheck", "specs", "pre-commit", "audit"]
 GATE = "${{ !cancelled() && needs.changes.outputs.code != 'false' }}"
 REF_PINNED = ("actions/",)
 ZIZMOR_POLICIES = {"actions/*": "ref-pin", "*": "hash-pin"}
@@ -39,6 +39,8 @@ ZIZMOR_POLICIES = {"actions/*": "ref-pin", "*": "hash-pin"}
 STORED_SECRET = re.compile(r"\bsecrets\.(?!GITHUB_TOKEN\b)[A-Z][A-Z0-9_]*")
 USES = re.compile(r"^\s*(?:-\s+)?uses:\s*(?P<action>[^@\s]+)@(?P<ref>\S+)(?:\s+#\s*(?P<comment>.*?))?\s*$")
 HASH = re.compile(r"^[0-9a-f]{40}$")
+EXACT_VERSION = re.compile(r"^\d+\.\d+\.\d+$")
+BARE_IGNORE = re.compile(r"--ignore(?![-\w])")
 VERSION_COMMENT = re.compile(r"^v\d+(\.\d+)*$")
 
 PROOF_STEP = "Require a green CI run for the code of this commit"
@@ -208,6 +210,19 @@ def test_the_pre_commit_job_runs_every_hook_and_checks_the_commits() -> None:
     assert commands(hooks) == ["uv run pre-commit run --all-files"]
     assert messages["if"] == "github.event_name == 'pull_request'"
     assert any("cz check --rev-range" in command for command in commands(messages)), commands(messages)
+
+
+def test_the_audit_runs_uv_audit_over_the_lock() -> None:
+    """`uv audit` is a preview command: the job pins the uv release whose exit codes were proven (1 on a known
+    vulnerability, 2 without the service), and an advisory is ignored only until a fix exists."""
+    audit = jobs("ci.yml")["audit"]
+    setup_uv = step_named("ci.yml", "audit", "Setup uv")
+    bare = [command for step in audit["steps"] for command in commands(step) if BARE_IGNORE.search(command)]
+
+    assert EXACT_VERSION.match(str(setup_uv["with"]["version"])), setup_uv["with"]
+    assert commands(audit["steps"][-1]) == ["uv audit --frozen --preview-features audit"]
+    assert not bare, f"commands that ignore an advisory for good: {bare}"
+    assert "environment" not in audit
 
 
 def test_the_classifier_runs_with_the_event_values_from_env() -> None:
@@ -476,7 +491,7 @@ exit 2
 
 
 def ci_run(github: Path, sha: str, build: str, unit: str) -> int:
-    """Stores one successful CI run for ``sha`` with the two gated jobs' conclusions, the other five succeeded."""
+    """Stores one successful CI run for ``sha`` with the two gated jobs' conclusions, the other six succeeded."""
     run_id = 1000 + len(list((github / "jobs").iterdir()))
     (github / "runs" / sha).write_text(f"{run_id}\n", encoding="utf-8")
     lines = [
@@ -487,6 +502,7 @@ def ci_run(github: Path, sha: str, build: str, unit: str) -> int:
         f"Unit Tests={unit}",
         "OpenSpec=success",
         "Pre-commit=success",
+        "Dependency Audit=success",
     ]
     (github / "jobs" / str(run_id)).write_text("\n".join(lines) + "\n", encoding="utf-8")
     return run_id

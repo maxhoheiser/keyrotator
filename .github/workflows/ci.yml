@@ -1,10 +1,11 @@
 # Job-level gate: the `changes` job runs scripts/ci/classify-changes.sh over the files of the pull request or push,
 # and `build` and `unit-tests` skip when every file is docs (docs/, openspec/, .claude/ except the hooks and
 # settings.json, .opencode/, .agents/, .vscode/, .dmux* except .dmux-hooks/, AGENTS.md, CLAUDE.md, opencode.json).
-# `lint`, `typecheck`, `specs` and `pre-commit` always run. A job skipped by its `if` reports `skipped`, which the `main` ruleset counts as
-# passing, so the six required checks keep their names and a docs-only pull request stays mergeable; an
-# `on.<event>.paths` filter would leave them pending and block the merge for ever. The condition also runs the two
-# jobs when `changes` fails before it writes its output. No job reads a secret, so none names an environment.
+# `lint`, `typecheck`, `specs`, `pre-commit` and `audit` always run. A job skipped by its `if` reports `skipped`,
+# which the `main` ruleset counts as passing, so the seven required checks keep their names and a docs-only pull
+# request stays mergeable; an `on.<event>.paths` filter would leave them pending and block the merge for ever. The
+# condition also runs the two jobs when `changes` fails before it writes its output. No job reads a secret, so none
+# names an environment.
 name: CI
 
 on:
@@ -227,3 +228,30 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: uv run cz check --rev-range "origin/${BASE_REF}..${HEAD_SHA}"
+
+  audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          # uv audit is a preview: the audit runs the uv release its exit codes were proven with; a bump is its own PR.
+          version: "0.13.15"
+          enable-cache: true
+
+      # uv audit is a preview command of uv; the flag names the preview on purpose. It exits 1 on a known
+      # vulnerability and 2 when the service cannot be reached, so the check is never green without an audit. An
+      # advisory with no fix yet is ignored only with --ignore-until-fixed <id>, its reason in a comment here.
+      - name: Audit the locked dependencies
+        run: uv audit --frozen --preview-features audit

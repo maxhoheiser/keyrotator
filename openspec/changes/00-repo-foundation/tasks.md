@@ -183,7 +183,7 @@ changes).
 
 ## 8. The audit and Dependabot
 
-- [ ] 8.1 CI: add the job `Dependency Audit` of design.md Decision 9 to `ci.yml`, without `needs` or `if`, its
+- [x] 8.1 CI: add the job `Dependency Audit` of design.md Decision 9 to `ci.yml`, without `needs` or `if`, its
       `setup-uv` step pinning `version: "0.13.15"` under the comment of Decision 9; the header comment names seven
       required checks and adds `audit` to the jobs it says always run. In `tests/unit/test_ci_workflows.py`:
       `REQUIRED_CHECKS` gains `Dependency Audit` and `ALWAYS_RUN_JOBS` `audit`, the comment above them says seven; the
