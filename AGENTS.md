@@ -3,9 +3,9 @@
 ## Project Overview
 
 `keyrotator` is a **command-line tool and Python library** that keeps the keys of a repository in step: the value
-files of a checkout (`.env.test`, `.env.github.<store>`), the GitHub stores they feed (environments and repository
-variables) and a ledger of the keys (`.env.keys.json`: a name, a time and a salted digest of each key, never a
-key). It says when a key is due, tries a key, pushes it, verifies the stores, prunes the key it replaced, and makes
+files of a checkout (`.env.test`, `.env.github.<store>`), the stores they feed (GitHub environments and repository
+variables, Deploybase, Scalingo, Railway), described in one `keyrotator.toml` per repository, and a ledger of the
+keys (`.env.keys.json`: a name, a time and a salted digest of each key, never a key). It says when a key is due, tries a key, pushes it, verifies the stores, prunes the key it replaced, and makes
 the keys a provider lets it make. It replaces `scripts/key_tool.py` and `scripts/rotate_keys.py`, which five
 repositories copy today (res-microservices, post-dualezustellung-sdk, leikom-sdk, leikom-rpa, idwell-sdk). Public,
 MIT, GitHub `maxhoheiser/keyrotator`.
@@ -25,6 +25,9 @@ only, never PyPI (the name there belongs to an unrelated project); a consumer ru
 | Document | What it holds | Consult when |
 |---|---|---|
 | [Planning: scope, milestones and board](https://linear.app/maxhoh/document/planning-scope-milestones-and-board-ac3cdbf36fd8), the planning document of the Linear project [keyrotator](https://linear.app/maxhoh/project/keyrotator-f499c545a1b1) | Scope, definition of done, milestones, the **board** of OpenSpec changes (one change = one PR) with their dependencies and issues; a step's status is its issue's | Picking the next step; planning a new one (Linear) |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The owner's decisions (D1–D10), the model, the TOML table, the connector names, the rotation stages, `keyrotator lint`, dependencies, distribution, the adopters, the open questions | Designing or touching any module; anything an OQ item covers: never guess one |
+| [docs/TESTING.md](docs/TESTING.md) | Unit and live rules: fakes of the protocols and of `run`/`ask`/the keychain, generated values only, the on-demand live suite against sandboxes | Writing any test |
+| [docs/VENDOR-FACTS.md](docs/VENDOR-FACTS.md) | Every fact about Infisical's names, AWS's stages, Railway, Scalingo, Deploybase, OpenRouter and GitHub that keyrotator relies on, each with its source URL | Every call to a vendor; a fact not there is an open question |
 | [docs/WORKFLOW.md](docs/WORKFLOW.md) | The two loops: plan a change as the planner, implement it in a dmux worktree, gate, PR, review, archive | Starting any work; setting up a machine |
 | `openspec/` | `changes/<id>/` (proposal, specs, design, tasks, the critic's review) for open steps; `specs/` the merged behaviour; `config.yaml` the rules every artifact follows; `schemas/spec-driven-review/` the artifacts and the review gate | Reading what a step must deliver; checking what the package guarantees today; `make specs` validates all of it |
 | [README.md](README.md), [CHANGELOG.md](CHANGELOG.md) | How a consumer installs a tag; every breaking change with its replacement | A release, a breaking change |
@@ -68,6 +71,9 @@ only, never PyPI (the name there belongs to an unrelated project); a consumer ru
   check is fixed, or answered in the repository's own configuration **with a written reason** (`zizmor.yml`,
   `.github/actionlint.yaml`, `.secrets.baseline`, `.gitallowed`); a check is never switched off and a commit never uses
   `--no-verify`.
+- The hooks of ruff, mypy, commitizen, detect-secrets and zizmor run their tool from `uv.lock` (`uv run --frozen`),
+  the version `make lint` and CI run; a dependency, an extra or a type stub is added with `uv add`, never in
+  `.pre-commit-config.yaml`, which declares no `additional_dependencies`.
 - Change a document in the pull request that changes what it states. This guide and `docs/` record what the code
   cannot tell: rules, reasons, traps. History belongs in `git log` or in a change's archive.
 - A hand-back names what is left for a person: every 🖐 task, every `**Blocked:**` task with its question, and every
@@ -89,6 +95,17 @@ keyrotator/
 ├── __init__.py       # __version__ from the installed distribution; the public API arrives with the planned changes
 └── py.typed
 tests/unit/           # credential-free: the harness tests today, the package's tests as they arrive
+├── test_package.py         # the package: __version__
+├── test_repo_rules.py      # harness: the session settings, the dmux merge hook, .gitignore, the PR template
+├── test_code_rules.py      # harness: the ruff families and their per-file ignores
+├── test_commit_gate.py     # harness: the pre-commit hooks, the make targets, the commit scheme
+├── test_ci_workflows.py    # harness: the workflows, the required checks, CD's proof and tag steps
+├── test_classify_changes.py  # harness: the docs-only classifier
+├── test_review_workflow.py # harness: the review on request and PR Agent
+├── test_planner_guard.py   # harness: the planner's hook
+├── test_validate_specs.py  # harness: make specs
+├── test_post_review.py     # harness: the review's poster
+└── test_release_docs.py    # harness: README.md and CHANGELOG.md
 scripts/
 ├── post_review.py    # the review's poster (review.yml runs the base branch's copy)
 ├── validate_specs.py # make specs: strict OpenSpec validation plus the review record of every change
@@ -130,7 +147,7 @@ states is an open question, asked or probed, never guessed.
 make install         # uv venv + sync + editable install
 make prepare         # install + pre-commit hooks and their environments + git-secrets patterns
 make format          # ruff format + ruff check --fix + mypy
-make lint            # ruff check + mypy
+make lint            # ruff check + ruff format --check + mypy
 make lint-workflows  # actionlint + zizmor over .github/workflows/ (Pre-commit runs both on every PR)
 make specs           # scripts/validate_specs.py: openspec validate --all, strict, plus every review.md's record
 make test            # pytest tests/ -v
@@ -293,7 +310,13 @@ Every piece of text that reaches GitHub goes through a **file**, never through a
    entry, never invented.
 5. A docs-only PR skips `Build Package` and `Unit Tests` (`scripts/ci/classify-changes.sh` holds the list). A unit
    test that starts reading a file on that list moves it to code in the same PR and extends
-   `tests/unit/test_classify_changes.py`.
+   `tests/unit/test_classify_changes.py`. `.claude/settings.json`, `.dmux-hooks/` and the pull-request template are
+   code for that reason: `tests/unit/test_repo_rules.py` reads them.
+6. **The coverage floor is 90 %** of the lines and branches of `keyrotator/` (`fail_under` of `pyproject.toml`). CI's
+   `Unit Tests` and `make test-cov` measure it over the whole unit suite; pytest's `addopts` measure nothing, so a run
+   of one test file never fails on it. It never falls: a change below it adds tests in its own pull request. A pull
+   request that lowers `fail_under` changes this item in the same commit, with the new number and its reason in one
+   sentence; this item is the one place a lowering is recorded.
 
 ---
 
@@ -309,3 +332,8 @@ Every piece of text that reaches GitHub goes through a **file**, never through a
 - **Docstrings** on every public name of the package, in the Google layout (ruff's `D` rules; `D105` and `D107`
   ignored; tests, scripts and hooks exempt). A docstring says what the signature cannot.
 - **No private attribute of a library** in the package. **No `print()`** outside the CLI's one output path.
+- **The rules are ruff's, not a reader's**: `pyproject.toml` selects the families a key-handling package needs
+  (`S` a process or an opener, `T20` a print, `BLE` a swallowed failure, `DTZ` a naive time, `PGH` a suppression
+  without its code, and bugs and dead weight). An exception is a per-file ignore under a comment line giving its
+  reason, or one `# noqa: <code>` with its reason in the comment line above. `tests/unit/test_code_rules.py` fails
+  on a per-file ignore without its comment, and `PGH004` refuses a `noqa` that names no code.

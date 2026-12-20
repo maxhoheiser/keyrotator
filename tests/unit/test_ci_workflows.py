@@ -28,10 +28,10 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
 WORKFLOW_FILES = sorted(path.name for path in WORKFLOWS.glob("*.yml"))
 
-# The six required checks of the `main` ruleset: every job of ci.yml but `changes`.
-REQUIRED_CHECKS = ["Build Package", "Ruff Lint", "Mypy", "Unit Tests", "OpenSpec", "Pre-commit"]
+# The seven required checks of the `main` ruleset: every job of ci.yml but `changes`.
+REQUIRED_CHECKS = ["Build Package", "Ruff Lint", "Mypy", "Unit Tests", "OpenSpec", "Pre-commit", "Dependency Audit"]
 GATED_JOBS = ["build", "unit-tests"]
-ALWAYS_RUN_JOBS = ["lint", "typecheck", "specs", "pre-commit"]
+ALWAYS_RUN_JOBS = ["lint", "typecheck", "specs", "pre-commit", "audit"]
 GATE = "${{ !cancelled() && needs.changes.outputs.code != 'false' }}"
 REF_PINNED = ("actions/",)
 ZIZMOR_POLICIES = {"actions/*": "ref-pin", "*": "hash-pin"}
@@ -39,6 +39,8 @@ ZIZMOR_POLICIES = {"actions/*": "ref-pin", "*": "hash-pin"}
 STORED_SECRET = re.compile(r"\bsecrets\.(?!GITHUB_TOKEN\b)[A-Z][A-Z0-9_]*")
 USES = re.compile(r"^\s*(?:-\s+)?uses:\s*(?P<action>[^@\s]+)@(?P<ref>\S+)(?:\s+#\s*(?P<comment>.*?))?\s*$")
 HASH = re.compile(r"^[0-9a-f]{40}$")
+EXACT_VERSION = re.compile(r"^\d+\.\d+\.\d+$")
+BARE_IGNORE = re.compile(r"--ignore(?![-\w])")
 VERSION_COMMENT = re.compile(r"^v\d+(\.\d+)*$")
 
 PROOF_STEP = "Require a green CI run for the code of this commit"
@@ -172,6 +174,71 @@ def test_the_other_required_jobs_always_run(job_id: str) -> None:
 
     assert "needs" not in job, f"{job_id} waits for {job['needs']!r}"
     assert "if" not in job, f"{job_id} has the condition {job['if']!r}"
+
+
+@pytest.mark.parametrize(
+    ("job_id", "expected"),
+    [
+        ("lint", ["uv run ruff check .", "uv run ruff format --check ."]),
+        ("typecheck", ["uv run mypy keyrotator .claude/hooks/planner-guard.py"]),
+    ],
+)
+def test_the_lint_and_type_jobs_run_the_gate_commands(job_id: str, expected: list[str]) -> None:
+    """The two jobs run what `make lint` runs, in the environment uv.lock describes."""
+    runs = [commands(step) for step in steps("ci.yml", job_id)]
+    synced = runs.index(["uv sync --frozen --group dev"])
+
+    assert runs[synced + 1 :] == [[command] for command in expected], runs
+
+
+def test_unit_tests_measure_coverage_against_the_floor() -> None:
+    """pytest's addopts measure nothing, so only this run applies fail_under, and CD's proof needs it green."""
+    assert commands(step_named("ci.yml", "unit-tests", "Run unit tests")) == [
+        "uv run pytest tests/unit -v --cov=keyrotator --cov-report=term-missing"
+    ]
+
+
+def test_the_pre_commit_job_runs_every_hook_and_checks_the_commits() -> None:
+    """git-secrets prints the whole matching line, so it runs in a silent step of its own; every other hook runs with
+    `--all-files`; and `pre-commit run` leaves out the commit-msg stage, so the commits get a check of their own."""
+    secrets = commands(step_named("ci.yml", "pre-commit", "Run git-secrets"))
+    hooks = step_named("ci.yml", "pre-commit", "Run the other pre-commit hooks")
+    messages = step_named("ci.yml", "pre-commit", "Check the commit messages")
+
+    assert secrets[0] == "if ! git secrets --pre_commit_hook > /dev/null 2>&1; then", secrets
+    assert hooks["env"] == {"SKIP": "git-secrets"}
+    assert commands(hooks) == ["uv run pre-commit run --all-files"]
+    assert messages["if"] == "github.event_name == 'pull_request'"
+    assert any("cz check --rev-range" in command for command in commands(messages)), commands(messages)
+
+
+def test_the_audit_runs_uv_audit_over_the_lock() -> None:
+    """`uv audit` is a preview command: the job pins the uv release whose exit codes were proven (1 on a known
+    vulnerability, 2 without the service), and an advisory is ignored only until a fix exists."""
+    audit = jobs("ci.yml")["audit"]
+    setup_uv = step_named("ci.yml", "audit", "Setup uv")
+    bare = [command for step in audit["steps"] for command in commands(step) if BARE_IGNORE.search(command)]
+
+    assert EXACT_VERSION.match(str(setup_uv["with"]["version"])), setup_uv["with"]
+    assert commands(audit["steps"][-1]) == ["uv audit --frozen --preview-features audit"]
+    assert not bare, f"commands that ignore an advisory for good: {bare}"
+    assert "environment" not in audit
+
+
+def test_dependabot_updates_each_ecosystem_weekly_after_the_cooldown() -> None:
+    """A version update waits two weeks after its release; a security update is the repository's setting and waits
+    for nothing."""
+    config = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+    updates = {update["package-ecosystem"]: update for update in config["updates"]}
+
+    assert list(updates) == ["uv", "github-actions", "pre-commit"]
+    for ecosystem, update in updates.items():
+        assert update["schedule"] == {"interval": "weekly", "day": "monday"}, ecosystem
+        assert update["cooldown"] == {"default-days": 14}, ecosystem
+    assert [update["commit-message"]["prefix"] for update in updates.values()] == ["Chore", "CI", "Chore"]
+    assert updates["uv"]["groups"] == {"dev-tools": {"dependency-type": "development"}}
+    assert updates["github-actions"]["groups"] == {"actions": {"patterns": ["*"]}}
+    assert updates["pre-commit"]["groups"] == {"hooks": {"patterns": ["*"]}}
 
 
 def test_the_classifier_runs_with_the_event_values_from_env() -> None:
@@ -412,6 +479,7 @@ def run_step(
         env={**base, "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary), **env},
         capture_output=True,
         text=True,
+        check=False,
     )
     outputs = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
     return result.returncode, result.stdout, result.stderr, outputs
@@ -439,7 +507,7 @@ exit 2
 
 
 def ci_run(github: Path, sha: str, build: str, unit: str) -> int:
-    """Stores one successful CI run for ``sha`` with the two gated jobs' conclusions, the other five succeeded."""
+    """Stores one successful CI run for ``sha`` with the two gated jobs' conclusions, the other six succeeded."""
     run_id = 1000 + len(list((github / "jobs").iterdir()))
     (github / "runs" / sha).write_text(f"{run_id}\n", encoding="utf-8")
     lines = [
@@ -450,6 +518,7 @@ def ci_run(github: Path, sha: str, build: str, unit: str) -> int:
         f"Unit Tests={unit}",
         "OpenSpec=success",
         "Pre-commit=success",
+        "Dependency Audit=success",
     ]
     (github / "jobs" / str(run_id)).write_text("\n".join(lines) + "\n", encoding="utf-8")
     return run_id

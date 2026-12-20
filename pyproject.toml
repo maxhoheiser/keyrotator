@@ -47,7 +47,9 @@ dev = [
 
 [tool.pytest.ini_options]
 minversion = "6.0"
-addopts = "-ra -q --cov=keyrotator --cov-report=term-missing --cov-report=html --cov-report=lcov --cov-branch"
+# No coverage here: pytest-cov applies fail_under to every run that measures, so a run of one test file or of the live
+# suite would fail on the floor. CI's Unit Tests and `make test-cov` measure the whole unit suite.
+addopts = "-ra -q"
 testpaths = [
     "tests",
 ]
@@ -66,7 +68,9 @@ omit = [
     "*/.venv/*",
 ]
 
+# The floor of AGENTS.md "Writing Tests", item 6, over the lines and branches of keyrotator/; it never falls.
 [tool.coverage.report]
+fail_under = 90
 precision = 2
 show_missing = true
 skip_empty = true
@@ -80,32 +84,50 @@ exclude_lines = [
     "@abstractmethod",
 ]
 
+# strict holds whatever mypy counts as strict in the locked release; disallow_any_explicit is no part of it.
 [tool.mypy]
 python_version = "3.13"
-warn_unused_configs = true
-warn_return_any = true
+strict = true
 disallow_any_explicit = true
+warn_unused_configs = true
+no_implicit_optional = true
 show_error_codes = true
 pretty = true
-no_implicit_optional = true
-disallow_untyped_defs = true
-disallow_incomplete_defs = true
-check_untyped_defs = true
 
+# ruff format is the one formatter. Markdown is prose: since ruff 0.16 a format run rewrites the Python blocks of a
+# Markdown file, which would change a planning document and void its review record (scripts/validate_specs.py).
+# extend-exclude keeps ruff's own default exclusions.
 [tool.ruff]
 line-length = 120
 target-version = "py313"
-exclude = ["docs"]
+extend-exclude = ["docs", "*.md"]
 
+# The families a key-handling package needs: a process, an opener, a weak hash or a hard-coded password (S), a print
+# outside the one output path (T20), a swallowed failure (BLE), a naive time (DTZ), a suppression without its code
+# (PGH), and bugs and dead weight with few false positives. Named families, never "ALL": a ruff release adds no rule
+# to the gate unannounced.
 [tool.ruff.lint]
-select = ["D", "E", "F", "I", "W", "TID", "PLC0415", "UP007", "UP045"]
-ignore = ["D105", "D107"]
+select = [
+    "B", "BLE", "C4", "D", "DTZ", "E", "F", "I", "PGH", "PLC",
+    "PLE", "PLW", "PT", "RUF", "S", "SIM", "T20", "TID", "UP", "W",
+]
+# D105 and D107: a magic method and __init__ need no docstring of their own. PT018: the key tool's ported tests keep
+# their composite assertions as written, at the cost of a less precise failure message.
+ignore = ["D105", "D107", "PT018"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
+# Every entry follows a comment line with its reason (tests/unit/test_code_rules.py).
 [tool.ruff.lint.per-file-ignores]
+# Docstrings are the package's: tests, scripts and hooks need none.
 "!keyrotator/**" = ["D"]
+# pytest asserts; the tests start git, bash and the hook as processes; a token they name is a placeholder.
+"tests/**/*.py" = ["S101", "S105", "S106", "S603", "S607"]
+# The harness scripts run gh and the OpenSpec CLI with argument lists and print their reports.
+"scripts/**/*.py" = ["S603", "S607", "T201"]
+# The hook answers on standard output, and any error it did not expect denies the call.
+".claude/hooks/planner-guard.py" = ["BLE001", "T201"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["keyrotator"]

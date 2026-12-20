@@ -43,6 +43,7 @@ format:
 
 lint:
 	@uv run --python $(PYTHON_VERSION) ruff check .
+	@uv run --python $(PYTHON_VERSION) ruff format --check .
 	@uv run --python $(PYTHON_VERSION) mypy keyrotator .claude/hooks/planner-guard.py
 
 # The workflow audits on request. No CI check of its own: Pre-commit runs both hooks on every pull request.

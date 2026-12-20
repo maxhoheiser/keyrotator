@@ -30,14 +30,16 @@ list_files() {
 }
 
 # The docs list. A file a unit test or the build reads is code: README.md (the sdist and test_release_docs.py),
-# CHANGELOG.md (test_release_docs.py), .pr_agent.toml, every workflow, the Makefile and the planner guard under
-# .claude/hooks/. The generated OpenSpec skills under .agents/ are read by no test. A unit test that starts reading
-# a file listed here moves it to code in the same pull request.
+# CHANGELOG.md (test_release_docs.py), .pr_agent.toml, every workflow, the Makefile, the planner guard under
+# .claude/hooks/, and the three files test_repo_rules.py reads: .claude/settings.json, the dmux hooks under
+# .dmux-hooks/ and .github/pull_request_template.md. The first arm keeps them ahead of the .claude/* and .dmux* arms,
+# since a case takes the first arm that matches. The generated OpenSpec skills under .agents/ are read by no test. A
+# unit test that starts reading a file listed here moves it to code in the same pull request.
 is_docs() {
   case "$1" in
-    .claude/hooks/*) return 1 ;;
+    .claude/hooks/* | .claude/settings.json | .dmux-hooks/*) return 1 ;;
     docs/* | openspec/* | .claude/* | .agents/* | .opencode/* | .vscode/* | .dmux*) return 0 ;;
-    AGENTS.md | CLAUDE.md | opencode.json | .github/pull_request_template.md) return 0 ;;
+    AGENTS.md | CLAUDE.md | opencode.json) return 0 ;;
     *) return 1 ;;
   esac
 }

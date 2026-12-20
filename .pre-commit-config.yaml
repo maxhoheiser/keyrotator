@@ -1,3 +1,7 @@
+# A hook that sets no `stages` here or in its manifest runs at every installed stage, `commit-msg` included, where it
+# would read the commit message as a file. Only commitizen reads the message.
+default_stages: [pre-commit]
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -12,23 +16,21 @@ repos:
       - id: check-merge-conflict
         args: [--assume-in-merge]
       - id: debug-statements
-
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.16.5
-    hooks:
-      - id: ruff-check
-        args: [--fix]
-      - id: ruff-format
-
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v2.3.1
-    hooks:
-      - id: mypy
-        args:
-          - --config-file=pyproject.toml
-          - keyrotator
-          - .claude/hooks/planner-guard.py
-        pass_filenames: false
+      - id: check-json
+      - id: check-case-conflict
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      # .claude/skills/ links the generated OpenSpec skills: a link that points to nothing, or one replaced by a file.
+      - id: check-symlinks
+      - id: destroyed-symlinks
+      # A GitHub line link names a commit, not a branch whose line moves.
+      - id: check-vcs-permalinks
+      # git-secrets' private-key pattern again, where pre-commit runs without Homebrew's git-secrets; it prints only
+      # the file's name.
+      - id: detect-private-key
+      # The default --fix=auto rewrites only a file that mixes endings and leaves one whose lines all end in CRLF.
+      - id: mixed-line-ending
+        args: [--fix=lf]
 
   # The workflow linter, shellcheck over every `run:` block included. `language: golang` and pre-commit
   # downloads a Go toolchain itself, so no machine needs Go installed.
@@ -43,21 +45,46 @@ repos:
     hooks:
       - id: uv-lock
 
-  - repo: https://github.com/commitizen-tools/commitizen
-    rev: v4.18.0
-    hooks:
-      - id: commitizen
-        stages: [commit-msg]
-
-  - repo: https://github.com/Yelp/detect-secrets
-    rev: v1.5.0
-    hooks:
-      - id: detect-secrets
-        args: [--baseline, .secrets.baseline]
-        exclude: ^uv\.lock$
-
+  # Every tool the dev group pins runs from uv.lock in the project's environment, so a hook runs the version
+  # `make lint` and CI run, with every dependency of the package. A dependency, an extra or a type stub is added with
+  # `uv add`, never here: no hook declares `additional_dependencies`.
   - repo: local
     hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --frozen ruff check --force-exclude --fix
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --frozen ruff format --force-exclude
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+
+      # The paths of `make lint`: the hook checks the whole package, not the files of the commit.
+      - id: mypy
+        name: mypy
+        entry: uv run --frozen mypy keyrotator .claude/hooks/planner-guard.py
+        language: system
+        types_or: [python, pyi]
+        pass_filenames: false
+        require_serial: true
+
+      - id: commitizen
+        name: commitizen check
+        entry: uv run --frozen cz check --allow-abort --commit-msg-file
+        language: system
+        stages: [commit-msg]
+
+      - id: detect-secrets
+        name: detect-secrets
+        entry: uv run --frozen detect-secrets-hook --baseline .secrets.baseline
+        language: system
+        exclude: ^uv\.lock$
+
       - id: git-secrets
         name: git-secrets
         entry: /opt/homebrew/bin/git-secrets --pre_commit_hook
@@ -69,7 +96,7 @@ repos:
       # and the triggers this repository has decided on, each with its reason.
       - id: zizmor
         name: zizmor
-        entry: uv run zizmor --offline --min-severity high --config zizmor.yml
+        entry: uv run --frozen zizmor --offline --min-severity high --config zizmor.yml
         language: system
         files: ^\.github/workflows/
         pass_filenames: true

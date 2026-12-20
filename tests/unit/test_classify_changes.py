@@ -35,7 +35,6 @@ DOCS_PATHS = [
     ".opencode/agents/planner.md",
     "opencode.json",
     ".dmux.defaults.json",
-    ".github/pull_request_template.md",
     ".vscode/settings.json",
 ]
 
@@ -54,6 +53,9 @@ CODE_PATHS = [
     "tests/unit/fixtures/openspec_validate/clean.json",
     "keyrotator/__init__.py",
     ".claude/hooks/planner-guard.py",
+    ".claude/settings.json",
+    ".dmux-hooks/pre_merge",
+    ".github/pull_request_template.md",
     ".github/dependabot.yml",
     "pyproject.toml",
     "uv.lock",
@@ -122,6 +124,7 @@ def classify(repo: Path, **env: str) -> tuple[str, str]:
         env={**git_env(repo.parent), "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary), **env},
         capture_output=True,
         text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stderr
     return output.read_text(encoding="utf-8"), summary.read_text(encoding="utf-8")

@@ -313,7 +313,10 @@ artifacts:
         reason), never in review.md: the critic decides whether the rebuttal holds. Then run
         the next round, giving the critic the previous review.
       - `ESCALATE: human` above the verdict (the second REVISE in a row): stop the loop and
-        hand the change to the human with the open findings.
+        hand the change to the human with the open findings. The human has a new round run,
+        or overrides: on the owner's own word, an `## Owner decision` section is appended
+        below the critic's text, which stays as it is. It answers each question, lists every
+        open finding as a duty of the build, and ends in `VERDICT: APPROVE`.
 
       The verdict covers the artifacts exactly as the critic read them, as review.md's first
       line records. Any later edit to proposal.md, specs/, design.md or tasks.md (a ticked box
@@ -328,10 +331,13 @@ apply:
   instruction: |
     Gate, before the first task: run `make specs` and read the last line of review.md.
     Continue only when `make specs` passes and the last line is exactly `VERDICT: APPROVE`.
-    Stop and report instead when it is `VERDICT: REVISE`, when review.md carries
-    `ESCALATE: human`, when the last line is anything else, or when `make specs` fails on
+    Stop and report instead when it is `VERDICT: REVISE`, when a line of review.md reads
+    exactly `ESCALATE: human` and no `## Owner decision` section follows it, when the last
+    line is anything else, or when `make specs` fails on
     review.md (the plan was revised after the review): the plan needs a new review round,
-    not code. Tick task boxes as you go; any other edit to the plan voids the review.
+    not code. An owner decision's duties are tasks of the build as much as tasks.md's: the
+    pull request names each with the test or the change that meets it. Tick task boxes as
+    you go; any other edit to the plan voids the review.
 
     Read context files, work through pending tasks, mark complete as you go.
     Pause if you hit blockers or need clarification.
