@@ -158,6 +158,13 @@ def test_ruff_leaves_markdown_and_docs_alone() -> None:
     assert "exclude" not in settings, "exclude replaces ruff's default exclusions: extend them instead"
 
 
+def test_mypy_is_strict() -> None:
+    mypy = pyproject()["tool"]["mypy"]
+
+    assert mypy["strict"] is True
+    assert mypy["disallow_any_explicit"] is True
+
+
 @pytest.mark.parametrize("code", PLANTED)
 def test_a_planted_finding_fails_in_the_package(code: str) -> None:
     assert code in findings(PLANTED[code], "keyrotator/_planted.py")

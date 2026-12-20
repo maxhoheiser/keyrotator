@@ -80,17 +80,15 @@ exclude_lines = [
     "@abstractmethod",
 ]
 
+# strict holds whatever mypy counts as strict in the locked release; disallow_any_explicit is no part of it.
 [tool.mypy]
 python_version = "3.13"
-warn_unused_configs = true
-warn_return_any = true
+strict = true
 disallow_any_explicit = true
+warn_unused_configs = true
+no_implicit_optional = true
 show_error_codes = true
 pretty = true
-no_implicit_optional = true
-disallow_untyped_defs = true
-disallow_incomplete_defs = true
-check_untyped_defs = true
 
 # ruff format is the one formatter. Markdown is prose: since ruff 0.16 a format run rewrites the Python blocks of a
 # Markdown file, which would change a planning document and void its review record (scripts/validate_specs.py).

@@ -144,7 +144,7 @@ changes).
 
 ## 5. Strict types
 
-- [ ] 5.1 Chore: make mypy strict (design.md Decision 5): `[tool.mypy]` sets `strict = true` beside
+- [x] 5.1 Chore: make mypy strict (design.md Decision 5): `[tool.mypy]` sets `strict = true` beside
       `disallow_any_explicit`, keeps `python_version`, `warn_unused_configs`, `no_implicit_optional`,
       `show_error_codes` and `pretty`, and drops the four flags strict's list holds. Add `test_mypy_is_strict` to
       `tests/unit/test_code_rules.py` (`strict` and `disallow_any_explicit` are true).
