@@ -12,11 +12,12 @@ folder next to the script (`TEMPLATES`), the ledger name (`LEDGER`) and the age 
 `EXPIRY_WARNING_DAYS`). It reads the keychain only through macOS's `security`.
 
 Board step **01** (`01-core-port`, Linear **MAX-5** "01 · Core port", milestone **M0 Core**). It depends on the
-bootstrap on `main` (the harness, the gate, `docs/`). It is the contract every later step builds on: **02** loads
-`keyrotator.toml` into the `Config` this change defines and puts a console script on its commands, **03** swaps the
-value-file parser under its file tests, **04** adds stages to its ledger and steps, **05** to **08** add stores and
-providers against its protocols, **09** extends its OpenRouter provider. It blocks 02, 03, 04 and 09 directly and the
-rest through 02.
+bootstrap on `main` (the harness, the gate, `docs/`) and on **00** (`00-repo-foundation`, MAX-18), whose rules the port
+is written under: ruff's wider families, mypy strict, the hooks run from `uv.lock` and the coverage floor. It is the
+contract every later step builds on: **02** loads `keyrotator.toml` into the `Config` this change defines and puts a
+console script on its commands, **03** swaps the value-file parser under its file tests, **04** adds stages to its
+ledger and steps, **05** to **08** add stores and providers against its protocols, **09** extends its OpenRouter
+provider. It blocks 02, 03, 04 and 09 directly and the rest through 02.
 
 ## What Changes
 
@@ -85,9 +86,9 @@ Not **BREAKING**: nothing is released yet, and no consumer runs keyrotator befor
 
 - Code: the modules above under `keyrotator/`; `keyrotator/__init__.py` exports `Config`, the model, the protocols,
   the built-ins, `Failure` and the helpers of a repository's own try (ARCHITECTURE §3, with a §13 row for the
-  helpers).
-- Dependency: `keyring` (runtime, ARCHITECTURE D8 and §9), also listed in the pre-commit mypy hook's
-  `additional_dependencies`. python-dotenv waits for 03, Pydantic for 02.
+  helpers); `pyproject.toml` gains the per-file ignore of `keyrotator/safety.py` (design.md Decision 6).
+- Dependency: `keyring` (runtime, ARCHITECTURE D8 and §9), added with `uv add` alone: since 00 the mypy hook runs in
+  the project's environment. python-dotenv waits for 03, Pydantic for 02.
 - Tests: `tests/unit/conftest.py` and the test files of design.md Decision 14; `tests/unit/fixtures/key_tool_tests.tsv`
   lists the 174 names and where each went.
 - Docs: ARCHITECTURE §3, §4, §6 and §12 (OQ-2), TESTING §1 and §2, VENDOR-FACTS §6 and §7 and a keychain section,

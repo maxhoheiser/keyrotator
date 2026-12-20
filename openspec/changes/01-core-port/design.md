@@ -5,9 +5,14 @@
 See proposal.md, Why. The state this change builds on:
 
 - **The package is empty.** `keyrotator/__init__.py` holds `__version__`; `pyproject.toml` has no runtime dependency;
-  `tests/unit/` holds the harness tests (package, CI workflows, review, release docs, specs validator, planner guard),
-  none of them marked. The gate is `make lint && uv run pytest tests/unit -q && make specs`; ruff selects `D`, `TID`
-  and `PLC0415` (no import inside a function), mypy is strict with `disallow_any_explicit`.
+  `tests/unit/` holds the harness tests (package, CI workflows, commit gate, change classifier, review, release docs,
+  specs validator, planner guard, and 00's repo and code rules), none of them marked. The gate is `make lint && uv run
+  pytest tests/unit -q && make specs` as 00 (`00-repo-foundation`) leaves it: `make lint` runs `ruff check .`, `ruff
+  format --check .` and mypy; ruff selects 00's twenty families (`T20`, `S`, `BLE`, `DTZ`, `SIM`, `RUF` and `PLC`, with
+  `PLC0415`, no import inside a function, among them), every exception a per-file ignore or a coded `noqa` with its
+  reason; mypy runs with `strict = true` and `disallow_any_explicit`; the hooks run ruff and mypy from `uv.lock` in the
+  project's environment, with no `additional_dependencies`; CI's `Unit Tests` holds `keyrotator/` to a coverage floor
+  of 90 % (00's design, Decisions 2, 4, 5, 6 and 8).
 - **The key tool** (`scripts/key_tool.py`, read in leikom-sdk; the five copies hash the same). A docstring of 168
   lines that is its specification; the protocols `Provider`, `OwnRotation`, `Store`; the data `Held`, `IssuedKey`,
   `Target`, `Key`, `Place`, `Probe`, `Plan`, `Record`, `Guardrail`; the providers `ByHand`, `MadeHere`,
@@ -193,6 +198,11 @@ they would wait for 02 or change their assertions.
 calls `print` (a test searches the package). 02's CLI uses the same two. Every captured line of a test passes there,
 so the ported tests' `token not in out` holds for every path.
 
+Ruff holds it too (00's design, Decisions 2 and 4): `[tool.ruff.lint.per-file-ignores]` gains
+`"keyrotator/safety.py" = ["T201", "S603", "S310"]` after one comment line giving the three reasons (the one output
+path; the one process runner, a value on its stdin only; the one opener, which follows no redirect), so a `print`, a
+process or a URL opener anywhere else in the package fails `make lint` (task 3.1).
+
 ### 7. The message contract: verbatim, with these substitutions
 
 Every line the key tool prints and every failure it raises stays word for word, "this module" included, except:
@@ -208,6 +218,13 @@ Every line the key tool prints and every failure it raises stays word for word, 
 | `make update-envs env=<place>` and `… names="A B"` in `update`'s help | `keyrotator update <place>` and `keyrotator update <place> NAME ...` |
 | the guardrail description `OPENROUTER_NOTE`, which names `scripts/rotate_keys.py` | "Set by keyrotator from the repository's keyrotator.toml: change the table, not this page." |
 | the user agent `rotate-keys` | `keyrotator` |
+
+The port answers the findings 00's rules raise in the key tool's module without changing a line it prints (00's
+design, Decisions 2 and 4): `file_state`'s `datetime.fromtimestamp` takes `tz=UTC` and turns to local time with
+`.astimezone()`, so it prints the local time the key tool printed (`DTZ006`, task 9.8); `witness`'s nested `if` becomes
+one condition (`SIM102`, task 9.8); and the two `except Exception` that name an unexpected error by its class, in
+`main` (now `dispatch`, task 9.1) and `check_file` (task 9.3), keep their `# noqa: BLE001` with their reason moved into
+the comment line above it.
 
 ### 8. The owner's constants become settings and connection fields (ARCHITECTURE §4, §5.2)
 
@@ -338,6 +355,9 @@ environment test of TestWhatARepositoryPlugsIn joins TestRunningATool. What may 
   becomes `store(github, *CI)` of `keytable.py`, which makes the store with the table's `GitHubCli` and its place's
   template (Decision 15);
 - the owner's workspace and keychain item become `example-workspace` and `example-management`;
+- the findings 00's rules raise in the key tool's tests: the three `RUF043`, the one `C406` and the one `SIM300`, each
+  fixed as `ruff rule <code>` says, the assertion checking what it checked (`S106`, `S603` and `S607` are answered by
+  the tests' per-file ignore, and `PT018` is ignored everywhere; 00's design, Decisions 3 and 4);
 - text from Decision 7's substitutions; the keychain call gains `-a openrouter` (Decision 10); the frames of the
   unexpected error name the fake try's frame and a keyrotator module instead of `broken` and `key_tool.py`;
 - the variable `ROTATE_KEYS_ROOT`, which the key tool's `root` fixture set and the tables test deleted, is dropped:
@@ -507,8 +527,8 @@ Facts held against the port:
   queries `kSecClassGenericPassword` by `kSecAttrService` and `kSecAttrAccount`. Read through context7
   `/jaraco/keyring` on 2026-12-19, and `keyring/core.py` and `keyring/backends/fail.py` of keyring 25.7.0 (the
   version this repository's lock already holds through its development tools); the version is the one
-  `uv add keyring` resolves. keyring ships `py.typed`, so mypy checks it, in uv's environment and in pre-commit's
-  once the hook lists it (task 6.1).
+  `uv add keyring` resolves. keyring ships `py.typed`, so mypy checks it in the project's environment, where the mypy
+  hook also runs since 00 (task 6.1).
 - **subprocess**: `subprocess.run(…, cwd=…)` runs the tool in that directory (the standard library's documentation),
   which `Runner`'s `cwd` hands on.
 - **sys.addaudithook**: a hook sees the events `open` (its first argument the path), `os.listdir` and `os.scandir`

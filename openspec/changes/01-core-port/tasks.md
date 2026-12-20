@@ -4,7 +4,12 @@ Every task is one commit that passes `make lint && uv run pytest tests/unit -q &
 tool in leikom-sdk (`scripts/key_tool.py`, `tests/unit/test_key_tool.py`), read and never run; a ported test keeps
 its name and assertions as design.md Decision 14 says, and names no owner's value. Tests follow docs/TESTING.md:
 under `tests/unit`, credential-free, against fakes and values generated in the test, never a real value file, the
-ledger, the keychain, a GitHub store or a provider's API, and no network.
+ledger, the keychain, a GitHub store or a provider's API, and no network. The rules are 00's (`00-repo-foundation`, on
+`main` first; design.md Context): a finding of its ruff families is fixed, or answered by a per-file ignore or a
+`# noqa: <code>` with its reason in the comment line above (design.md Decisions 6, 7 and 14), and a ported test fixes
+its `RUF043`, `C406` or `SIM300` in the task that ports it. CI's `Unit Tests` holds `keyrotator/` to 00's coverage
+floor of 90 % on each pull request: before one is marked ready, `uv run pytest tests/unit -q --cov=keyrotator` passes
+on its last commit, and one below the floor adds tests (00's design, Decision 8).
 
 **Four stacked pull requests** (design.md Decision 18, the owner's decision). Each is based on the branch of the one
 before; its description's first line is `Part of MAX-5`, the last one's `Closes MAX-5`; each is marked ready and gets
@@ -20,7 +25,8 @@ one `/review` once its own tasks are done and CI is green.
 ## 1. Groundwork
 
 - [ ] 1.1 Test: mark the suite. In `pyproject.toml` register the markers `unit` and `live` and add `--strict-markers`
-      to `addopts`; give every existing module under `tests/unit/` `pytestmark = pytest.mark.unit`; add
+      to `addopts`; give every existing module under `tests/unit/` `pytestmark = pytest.mark.unit` (00's
+      `test_repo_rules.py` and `test_code_rules.py` among them); add
       `tests/unit/test_test_rules.py` with `test_every_unit_test_module_carries_the_unit_marker` (every `test_*.py`
       under `tests/unit` sets the marker, and `pyproject.toml` registers exactly `unit` and `live` under
       `--strict-markers`), `test_no_unit_test_uses_unittest_mock_or_patches_the_package` (no `unittest.mock`, no
@@ -72,7 +78,10 @@ one `/review` once its own tasks are done and CI is green.
       `basic`, `said`, `soon(expires: str, warning_days: int) -> str`, `status`; `terminal_only`, `confirmed`;
       `Tries` (the key tool's `once` and `TRIES`, with `clear()`); `CREDENTIAL`, `KEY_SHAPES`,
       `USER_AGENT = "keyrotator"`. Export `Failure`, `Answer`, `secure`, `refused`, `basic`, `said`, `soon` and `ask`
-      from `keyrotator/__init__.py` (Decision 17). Port TestAsking (5, the fake opener handed to `ask`), TestTheHostsAKeyIsTriedAt (5),
+      from `keyrotator/__init__.py` (Decision 17). In `pyproject.toml`, `[tool.ruff.lint.per-file-ignores]` gains
+      `"keyrotator/safety.py" = ["T201", "S603", "S310"]` after one comment line giving its reasons: the one output
+      path, the one process runner with a value on its stdin only, the one opener that follows no redirect (Decision
+      6). Port TestAsking (5, the fake opener handed to `ask`), TestTheHostsAKeyIsTriedAt (5),
       TestHttpBasic (1) and TestRunningATool (2) into `tests/unit/test_safety.py`, and the environment test of
       TestWhatARepositoryPlugsIn into TestRunningATool (a `Runner` with an environment and an extra path). Add to
       `tests/unit/test_safety.py` `TestAsking::test_the_user_agent_is_keyrotator` (the header sent is the literal
@@ -85,7 +94,8 @@ one `/review` once its own tasks are done and CI is green.
       `keyrotator` and are the objects of `keyrotator.model` and `keyrotator.safety`, `Answer` is the class `ask`
       answers with, and `ask`'s `opener` defaults to `NO_REDIRECT`).
       Verify: `uv run pytest tests/unit/test_safety.py tests/unit/test_package.py -q`;
-      `uv run python -c "from keyrotator import Failure, Answer, secure, refused, basic, said, soon, ask"`.
+      `uv run python -c "from keyrotator import Failure, Answer, secure, refused, basic, said, soon, ask"`; `make lint`
+      passes, and a `print` planted in `keyrotator/model.py`, tried and reverted, fails it with `T201`.
 
 ## 4. Value files
 
@@ -111,15 +121,14 @@ one `/review` once its own tasks are done and CI is green.
 - [ ] 6.1 Feature: add keyring (`uv add keyring`, `uv.lock` with it) and `keyrotator/connections.py` with `Keychain`
       (its `name` and `password(service, account)`), `KeyringKeychain(backend)` with `name = "keyring"` and
       `SecurityKeychain(run)` with `name = "security find-generic-password"`, both fields required (Decisions 3, 10).
-      In `.pre-commit-config.yaml` give the mypy hook `additional_dependencies: [keyring==<the version uv.lock
-      holds>]`: its own environment has no keyring, and its `args` drop `--ignore-missing-imports`. Add
+      `.pre-commit-config.yaml` stays as it is: since 00 the mypy hook runs in the project's environment. Add
       `tests/unit/test_connections.py` with `test_keyring_reads_the_item_by_service_and_account` (a keyring backend of
       the test holding a generated password), `test_security_reads_the_item_and_its_failure_reads_as_none` (a fake
       runner; the call is `security find-generic-password -s <service> -a <account> -w` with `quiet=True`) and
       `test_a_keyring_error_is_a_failure_named_by_its_class` (the backend raises `KeyringLocked` with a generated value
       in its message). No test touches the real keychain.
       Verify: `uv run pytest tests/unit/test_connections.py -q`; `uv run python -c "import keyring"`;
-      `uv run pre-commit run mypy --all-files` passes.
+      `uv run pre-commit run mypy --all-files` passes with `.pre-commit-config.yaml` unchanged.
 - [ ] 6.2 Feature: add `KeychainConnection(name, service, account, made_by, keychain)`, `keychain` required, and
       `default_keychain()` (`KeyringKeychain(keyring.get_keyring())`) to `keyrotator/connections.py`: `secret()`
       guards the terminal with the keychain's `name`, reads once, keeps the value out of `repr` and comparison, and
@@ -184,8 +193,9 @@ one `/review` once its own tasks are done and CI is green.
 ## 9. The steps
 
 - [ ] 9.1 Feature: add `keyrotator/steps.py` with `select`, `split`, `flagged`, `places_of`, `closing`, `failures`,
-      `REMEDY`, `STEPS`, `FLAGS`, `COMMANDS`, `dispatch` (Decision 5), `targets`, `envs` and `validate`
-      (`validate_place`, `validate_command`). Add to `tests/unit/keytable.py` `Terminal`, the helpers `write`,
+      `REMEDY`, `STEPS`, `FLAGS`, `COMMANDS`, `dispatch` (Decision 5; its `except Exception` keeps `# noqa: BLE001`
+      with its reason in the comment line above, Decision 7), `targets`, `envs` and `validate` (`validate_place`,
+      `validate_command`). Add to `tests/unit/keytable.py` `Terminal`, the helpers `write`,
       `fill`, `whole`, `main`, `records` and `age`, and `opened(root)`, the record of every path under the root an
       `open`, `os.listdir` or `os.scandir` audit event names while its block runs, through one hook the module adds
       with `sys.addaudithook` (Decision 14); and to `tests/unit/conftest.py` the fixture `terminal`. Port
@@ -204,7 +214,8 @@ one `/review` once its own tasks are done and CI is green.
       generated value.
 - [ ] 9.3 Feature: add `check` to `steps.py`: `belongs`, `next_name`, `unlisted`, `own`, `waits`, `unmade`,
       `unwritten`, `idle`, `in_files`, `beyond`, `proven`, `answering`, `recorded`, `check`, `tried`, `attempts`,
-      `check_file` and `check_command`, and the providers' `ByHand.answer` (through its `Tries`) and
+      `check_file` (its `except Exception` keeping `# noqa: BLE001` with its reason in the comment line above,
+      Decision 7) and `check_command`, and the providers' `ByHand.answer` (through its `Tries`) and
       `MadeHere.answer`, which this task alone adds. Port TestCheck
       (14) into `tests/unit/test_steps.py`; into `tests/unit/test_commands.py`
       `test_check_envs_tries_every_credential_of_every_file_and_names_what_it_left_alone`,
@@ -241,8 +252,9 @@ one `/review` once its own tasks are done and CI is green.
       `test_a_line_of_a_key_no_call_lists_that_is_not_filled_waits_and_fails_no_step` into
       `tests/unit/test_commands.py`.
       Verify: `uv run pytest tests/unit/test_steps.py tests/unit/test_commands.py -q`.
-- [ ] 9.8 Feature: add `update` to `steps.py`: `torn`, `report`, `file_state`, `witness`, `update_place`, `update`
-      (its help naming `keyrotator update`, Decision 7) and the place part of `push_command`. Port
+- [ ] 9.8 Feature: add `update` to `steps.py`: `torn`, `report`, `file_state` (its modification time read with
+      `tz=UTC` and turned to local time, `DTZ006`), `witness` (its nested `if` one condition, `SIM102`),
+      `update_place`, `update` (its help naming `keyrotator update`) and the place part of `push_command` (Decision 7). Port
       TestAWholeFileIntoItsStore (8) into `tests/unit/test_update.py`.
       Verify: `uv run pytest tests/unit/test_update.py -q`.
 - [ ] 9.9 Feature: add `list` and `cycle` to `steps.py`: `dated`, `granted`, `standing`, `show_recorded`,
@@ -330,8 +342,9 @@ one `/review` once its own tasks are done and CI is green.
       Verify: `uv run pytest tests/unit/test_release_docs.py -q`; `grep -n "GitHubCli\|dispatch" docs/ARCHITECTURE.md`;
       `grep -n "01-core-port" docs/ARCHITECTURE.md` shows the three §13 rows; `make specs`.
 - [ ] 12.2 Run `make lint`, `uv run pytest tests/unit -q` and `make specs`; all green. Run `uv run pre-commit run
-      --all-files`, whose secret scan finds nothing in `tests/`.
-      Verify: the four commands exit 0.
+      --all-files`, whose secret scan finds nothing in `tests/`, and `uv run pytest tests/unit -q --cov=keyrotator`,
+      which meets 00's floor of 90 %.
+      Verify: the five commands exit 0.
 
 ## Scenario coverage
 

@@ -1,38 +1,38 @@
-<!-- reviewed: sha256:3d47254b7cfc30cf -->
-# Review: 01-core-port, round 3
-Reviewed: proposal.md (112), design.md (559), tasks.md (563), .openspec.yaml (2), specs/core/model/spec.md (86), specs/core/value-files/spec.md (219), specs/core/ledger/spec.md (54), specs/core/connections/spec.md (68), specs/core/steps/spec.md (301), specs/core/safety/spec.md (162), specs/connectors/github-store/spec.md (97), specs/connectors/basic-providers/spec.md (152), specs/connectors/openrouter/spec.md (230), specs/testing/unit-tests/spec.md (45), review.md of round 2 (63). Also read: openspec/config.yaml (60), docs/TESTING.md (46), AGENTS.md (Writing Tests, Code Philosophy), pyproject.toml (pytest and mypy sections), .pre-commit-config.yaml (mypy hook), scripts/validate_specs.py (158), the file list of tests/. Checked against: leikom-sdk scripts/key_tool.py (GitHubStore l.960-1100, github_plan l.1485-1514, verify_place l.2533-2559, show_issued, terminal_only and every command l.2625-2993) and tests/unit/test_key_tool.py (fixtures and helpers l.1-260, every class and test name, TestTheCommands l.1589-1706, TestWhatARepositoryPlugsIn l.2574-2612); keyring 25.7.0 in .venv (core.py, errors.py, backends/fail.py, backend.py, __init__.py).
-Prior round: REVISE with 3 Majors (contradictory default-keychain scenarios, `plan` reading variables through `get_secrets`, the terminal-guard test that could not fail on order) and 4 Nits.
+<!-- reviewed: sha256:9da9101fd812f0f2 -->
+# Review: 01-core-port, round 4
+Reviewed: proposal.md (114), design.md (579), tasks.md (576), review.md of round 3 (39), specs/testing/unit-tests/spec.md (45). I counted the scenario headings of all ten spec files (211); `git status` shows the specs unchanged since round 3. The revision diff /private/tmp/claude-501/s/949664490911/scratchpad/plan/diff-01-core-port.patch (219). From 00-repo-foundation: design.md (472), tasks.md (326), specs/delivery/repo-conventions/spec.md (252) and the verdict of its review.md (APPROVE, round 3). Also checked against: pyproject.toml (158), the triggers of .github/workflows/ci.yml, uv.lock (keyring 25.7.0), the file list of tests/unit/, and the mypy settings in leikom-sdk's Makefile and pyproject.toml. In leikom-sdk scripts/key_tool.py: l.560-579 (`run`, `subprocess.run(args, …)`), l.602 (`urllib.request.Request`), l.2396-2495 (`witness`, `check_file`), l.2665-2689 (`file_state`) and l.2970-2994 (`main`), plus a search for nested `if`s and PEM headers in the tool and its tests.
+Prior round: APPROVE with 3 Nits (no test can fail on `list` opening a value file; "all written" is more than `whole()` writes; task 9.1 does not say how the two-configs test proves its reads).
 
 ## Findings
-### N1 [Nit] No test can fail on `list` opening no value file
-Where: specs/core/steps/spec.md:273-280; tasks.md 9.9 (l.249), coverage row l.465; leikom-sdk tests/unit/test_key_tool.py:1641-1642
-Problem: The requirement promises in its title and its text that `list` "SHALL open no value file". Its one scenario asserts only what is printed. The ported test deletes the value files before `list` runs, but the readers ask `is_file()` first, so a `list` that read them would still pass. Round 2 closed the same gap for `targets` and `envs`. Besides those two, `list` is the only command that runs without a terminal, and this property is why it is not on the terminal-only list.
-Required change: Pick one:
-- Add a scenario "No value file opened", and a new test that runs `list` under `opened(root)` with `whole(root, token)` and a ledger written. It asserts that the record names the ledger and no value file.
-- Drop the clause from the requirement.
+### N1 [Nit] CI does not run on a stacked pull request, so the coverage sentence holds only after retargeting
+Where: tasks.md:10-12 and :16; .github/workflows/ci.yml:11-13
+Problem: The new preamble says CI's `Unit Tests` holds `keyrotator/` to the 90 % floor "on each pull request". ci.yml runs only for pull requests whose base is `main` (`pull_request: branches: [main]`). Pull requests B, C and D are based on the previous branch, so they get no CI run until GitHub retargets them to `main` after the one before merges. Until then the local `--cov` run is the only floor check. The existing "once … CI is green" also means B to D cannot be marked ready before their predecessor merges. The local check already prevents a defect; this is about accuracy and setting expectations.
+Required change: Say it in the preamble: while a pull request is based on another one's branch, CI does not run on it. The local `uv run pytest tests/unit -q --cov=keyrotator` is the check during that time, and the pull request is marked ready once it targets `main` and CI is green.
 
-### N2 [Nit] "All written" is more than `whole()` writes
-Where: specs/core/safety/spec.md:125-127; specs/core/steps/spec.md:269-271; tasks.md 9.1 (l.198-199), 9.9 (l.256-259); design.md l.352
-Problem: Both scenarios say the value files and templates "are all written". `whole(root, token)` writes `.env.test`, `.env.github.ci` and `.env.github.cd`, but not `.env.github.pr-review` (leikom-sdk test_key_tool.py:221-231).
-Required change: Pick one:
-- Write `.env.github.pr-review` in both new tests.
-- Reword the scenarios to "every template and the value files of `api`".
+### N2 [Nit] 00's `B` family refuses the obvious port of the cached `repository()`
+Where: design.md:115-116 (Decision 3, "answers `repository()` once (the key tool's cached `repository()`)"); tasks.md 8.1 (l.171-172)
+Problem: 00 measured the key tool as it is written. Its two caches are module-level `functools.cache` functions, so no `B` finding showed. The port moves `repository()` onto `GitHubCli`. A direct `@functools.cache` on a method is `B019` (cached-instance-method), which fails `make lint`. The alternatives differ in shape: `cached_property` turns the call into an attribute, and a field needs care on a frozen dataclass. That is a small choice left to the implementer. `KeychainConnection` already names its mechanism (a field outside `repr` and comparison).
+Required change: Name how `GitHubCli` remembers its answer. Either the same mechanism as `KeychainConnection`, or `functools.cached_property` together with the resulting call shape.
 
-### N3 [Nit] Task 9.1 does not say how the two-configs test proves its reads
-Where: specs/core/model/spec.md:19-21; tasks.md 9.1 (l.197), coverage row l.341
-Problem: The THEN says each run "reads only the value files under its own root". Task 9.1 names the test but not how it asserts this. Without a stated check, an implementer may assert only the printed places, and that cannot fail on a read of the other root.
-Required change: Say that `opened(root_b)` stays empty while `validate` runs on the first Config, and the other way round. `opened` arrives in the same task.
+### N3 [Nit] Decision 6 claims more for ruff than it checks
+Where: design.md:201-204
+Problem: The decision says a process or a URL opener anywhere else in the package "fails `make lint`". 00's Decision 4 itself states that `S603` fires only for an argument list that is not all literals. `S607` misses an absolute literal path, and `S310` misses a literal `https` URL. So `subprocess.run(["/usr/bin/security", …])` in another module passes. Only printing has a test behind it (`test_the_package_prints_through_one_function`).
+Required change: Reword it to say ruff reports a process or an opener elsewhere whose arguments or URL are not literals. Alternatively, extend the package search test to `subprocess` and `urllib.request` outside `safety.py`.
 
 ## Previous findings
-- M1 (round 2): fixed. core/connections now says that `default_keychain()` answers a keyring keychain over the active backend and reads no item. Its scenario uses `PYTHON_KEYRING_BACKEND` with the fail backend. It no longer contradicts core/model's `TypeError` for a connection made without a keychain. Task 6.2 calls `keyring.core.init_backend()`, so the test no longer depends on keyring's per-process cache. I checked against keyring 25.7.0: `load_env()` comes before `load_config()`, `fail.Keyring.get_password` raises `NoKeyringError`, and that class subclasses `KeyringError`.
-- M2 (round 2): fixed. Decision 4 and task 8.1 keep `secrets()` and `variables()` as whole reads, and `get_secrets` is `variables()` filtered. Scenario "A variable only the store holds" and the new `TestVerify::test_a_variable_the_store_holds_and_the_file_lacks_is_named` cover it. The expected text matches the key tool's row in `verify_place` (l.2554).
-- M3 (round 2): fixed. `opened(root)` records the paths under the root named by `open`, `os.listdir` and `os.scandir` audit events. The new guard test asserts an empty record and empty standard output for all nine commands. It then shows that the record sees a read, by running `validate` from a terminal. The parenthetical in Decision 14 is corrected. `targets` and `envs` get their own new test. All nine commands in the key tool call `terminal_only` before they print anything (l.2739-2901), so empty standard output is the ported behaviour.
-- N1 (round 2): fixed. `GitHubStore` made without `cli` is in the scenario and in task 11.1.
-- N2 (round 2): fixed. The `config` helper and the fixtures `api`, `site`, `github`, `token`, `tries` and `config` move to 8.1. The key tool's root table holds `ByHand` keys only, so 7.1 is enough.
-- N3 (round 2): fixed. `tmp_path_factory.mktemp("outside") / "templates"`.
-- N4 (round 2): fixed. The requirement now says "use `unittest.mock` or patch a name of the package", which is what the finder enforces.
+- N1 (round 3): still open. specs/core/steps/spec.md:275 still promises that `list` opens no value file, and no scenario or test can fail on that.
+- N2 (round 3): still open. specs/core/safety/spec.md:126 and specs/core/steps/spec.md:270 still say "are all written".
+- N3 (round 3): still open. Task 9.1 still does not say that `opened(root_b)` stays empty while `validate` runs on the first Config.
 
 ## Summary
-The coverage table is complete and every row maps to a test or check that can fail on its scenario. There are 211 scenarios and 211 rows: model 11, value-files 31, ledger 6, safety 24, connections 8, steps 49, github-store 13, openrouter 40, basic-providers 24, unit-tests 5. The scenario names match the specs. The four new or changed rows (l.406, l.419, l.451, l.464) point at new tests that fail when the behaviour breaks, and the ported counts still come to 173 here plus 1 in 02. Every round-2 finding is resolved. What remains are three small coverage and wording gaps, the largest being that no test can fail on `list` opening no value file (N1).
+The revision carries out every edit that 00's "Effects on later changes" and its Workflow follow-up ask of 01, and I checked each against its source:
+- **mypy hook:** task 6.1 no longer edits it, and the proposal and design no longer plan `additional_dependencies` or `--ignore-missing-imports`.
+- **safety.py:** task 3.1 adds the per-file ignore (`T201`, `S603`, `S310`) after a comment line, which satisfies `test_every_per_file_ignore_carries_its_reason`. Nothing in 00 pins the exact set of per-file ignores, and adding `--strict-markers` to `addopts` does not conflict with 00's "no `--cov`" test.
+- **noqa lines:** the two `# noqa: BLE001` are the key tool's l.2487 (`check_file`) and l.2985 (`main`).
+- **DTZ006:** the `fromtimestamp` call at l.2680 formats with `%Y-%m-%d %H:%M`, so `tz=UTC` followed by `.astimezone()` prints the same text.
+- **SIM102:** the only nested `if` with nothing else in its block is `witness` at l.2409-2410.
+- **Tests:** the five ruff findings in the key tool's tests match 00's measurement, and task 1.1 marks 00's two new test modules.
+
+Nothing round 3 approved is broken. The specs are untouched, and the Scenario coverage table still has 211 rows for 211 scenarios (model 11, value-files 31, ledger 6, safety 24, connections 8, steps 49, github-store 13, openrouter 40, basic-providers 24, unit-tests 5), with the same task numbers. The biggest remaining risk is whether pull request A alone reaches the 90 % floor: some `model.py` methods are first exercised by pull request B's step tests. The plan's rule (add tests before marking ready) covers it.
 
 VERDICT: APPROVE
