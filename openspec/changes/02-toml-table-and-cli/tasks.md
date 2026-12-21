@@ -1,6 +1,6 @@
 # Tasks
 
-Every task needs 01 (`01-core-port`) on `main`, with the names and the build order design.md Context lists from 01's
+Every task needs 00 (`00-repo-foundation`) and 01 (`01-core-port`) on `main`, with the names and the build order design.md Context lists from 01's
 plan. Every test carries the `unit` marker, holds no credential, writes what it needs under `tmp_path` with generated
 values, and hands its fakes in through a `table.Seams` of the `conftest.py` fixture and 01's constructors (a `runner`
 answering one fake that records every call and answers `git` and `gh`, an `ask` fed documented answers, a `keychain`
@@ -220,8 +220,8 @@ gets one review; the change is archived after PR 2.
       pyyaml`, and add its type stubs with `uv add --group dev types-PyYAML` (design.md Decision 13); `uv.lock` changes
       with it, and `.pre-commit-config.yaml` does not.
 
-      Verify: `uv lock --check` passes; `uv run python -c "import yaml"` exits 0; `grep -n pyyaml pyproject.toml`
-      prints one line, under `dependencies`, and `grep -ni types-pyyaml pyproject.toml` one line, under the dev group;
+      Verify: `uv lock --check` passes; `uv run python -c "import yaml"` exits 0; `grep -n '"pyyaml' pyproject.toml`
+      prints one line, under `dependencies`, and `grep -ni '"types-pyyaml' pyproject.toml` one line, under the dev group;
       `uv run pytest tests/unit -q` passes unchanged.
 - [ ] 6.2 Feature: add lint's word and root (design.md Decisions 11, 12 and 13): `steps.dispatch(words, config,
       lint)` with `lint` in the usage line, and the helper `main` of `tests/unit/keytable.py` handing it a lint that

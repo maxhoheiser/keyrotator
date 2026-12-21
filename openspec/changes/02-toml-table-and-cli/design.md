@@ -74,7 +74,7 @@ their `tests/unit/test_key_table.py`, which is the same file in all four. The fa
   mypy; ruff selects 00's twenty families (`PLC0415`, no import inside a function, and `T20`, which leaves `print` to
   01's `safety`, among them); mypy runs with `strict = true` and `disallow_any_explicit`; the hooks run ruff and mypy
   from `uv.lock` in the project's environment, so a dependency or a type stub is added with `uv add` alone; CI's `Unit
-  Tests` holds `keyrotator/` to a coverage floor of 90 % (00's design, Decisions 2, 5, 6 and 8). pytest runs with
+  Tests` holds `keyrotator/` to a coverage floor of 90 % (00's design, Decisions 2, 5, 6, 7 and 8). pytest runs with
   `pythonpath = ["."]`, and `tests/unit/test_validate_specs.py` imports this repository's `scripts` package when the
   suite is collected.
 
@@ -408,7 +408,7 @@ word `COMMANDS[word](config(), words[1:])`. `COMMANDS` stays 01's thirteen; `ste
 **The CLI**: `[project.scripts] keyrotator = "keyrotator.cli:console"`; `console()` makes the real seams and returns
 `main(sys.argv[1:], seams=…)` (Decision 6). `main(argv, *, seams) -> int` reads the global options while the word is
 `--config <file>`, `--config=<file>`, `--help` or `--version`; the next word is the command, and every word after it goes to the command untouched, so a flag anywhere among them meets the command's own
-rule. `--help` and `--version` print and return 0; `--config` without a file prints `steps.USAGE` and returns 2. Then
+rule. `--help` and `--version` print through `safety.say` and return 0; `--config` without a file prints `steps.USAGE` and returns 2. Then
 `main` calls `dispatch` with two functions of its own: `config` finds the table (`find`), reads and parses it
 (Decision 2) and builds it (`build`); `lint` finds the working tree (`find_tree`), reads and parses the table there and
 calls `lint.run(table, root, words, seams)`. So the finding and loading are the CLI's, run by the dispatcher after its
