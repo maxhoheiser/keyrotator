@@ -113,7 +113,7 @@ Pinned commits:
   - `projectTokens(projectId: String!, first: Int, after: String, last: Int, before: String): QueryProjectTokensConnection!`, "Get all project tokens for a project". `QueryProjectTokensConnection { edges: [QueryProjectTokensConnectionEdge!]!, pageInfo: PageInfo! }`; `QueryProjectTokensConnectionEdge { cursor: String!, node: ProjectToken! }`; `PageInfo { hasNextPage: Boolean!, hasPreviousPage: Boolean!, startCursor: String, endCursor: String }`.
   - `ProjectToken { id: ID!, name: String!, createdAt: DateTime!, displayToken: String!, projectId: String!, environmentId: String!, project: Project!, environment: Environment! }`.
   - `projectToken: ProjectToken!`, "Get a single project token by the value in the header"; `apiToken: ApiTokenContext!`, "Introspect the current API token and its accessible workspaces".
-- UNVERIFIED (no source states it; change 13's probe): which token kind (account, workspace) may call `projectTokenCreate`, `projectTokens` and `projectTokenDelete`; that the `String!` `projectTokenCreate` returns is the new token's value; whether `displayToken` is masked.
+- UNVERIFIED (no source states it; change 13's probe settles each before any code): which token kind (account, workspace) may call `projectTokenCreate`, `projectTokens` and `projectTokenDelete`; that the `String!` `projectTokenCreate` returns is the new token's value; the format of `ProjectToken.createdAt`; that a token's `id` is not its value; that `projectTokens` answers without `first` and `last` what it answers with `first`; whether `displayToken` is masked.
 
 ---
 

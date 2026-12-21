@@ -16,6 +16,9 @@
   files and runs `git`, `make -n` and keyrotator's `lint` and `targets`, which read no value; never a value file.
 - A vendor answer a fake returns is copied from the vendor's documented example or a recorded answer of a sandbox,
   sanitised, and names its source (`# VENDOR-FACTS §Railway, variables query`); never invented.
+- Where neither a documented example nor a recorded sandbox answer has the shape a test needs (a second page, a missing
+  field), the fixture is built from a recorded answer and the vendor's published schema, every field one VENDOR-FACTS
+  entry names, and its README line says which.
 
 ## 2. Unit tests
 
