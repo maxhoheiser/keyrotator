@@ -9,16 +9,16 @@ context: |
   keyrotator: a public Python 3.13 command-line tool and library (MIT, github.com/maxhoheiser/keyrotator) that
   replaces the key tool five repositories copy today (scripts/key_tool.py and scripts/rotate_keys.py of
   res-microservices in ../../RES/hausmeister, post-dualezustellung-sdk, leikom-sdk, leikom-rpa and idwell-sdk). It
-  keeps a repository's value files (.env.test, .env.github.<store>), the GitHub stores they feed (environments and
-  repository variables) and a ledger of the keys (.env.keys.json: names, times and salted digests, never a value) in
+  keeps a repository's value files (.env.test, .env.github.<store>), the stores they feed (GitHub environments and
+  repository variables, Deploybase, Scalingo, Railway), described in one keyrotator.toml per repository, and a ledger of the keys (.env.keys.json: names, times and salted digests, never a value) in
   step, and makes the keys a provider lets it make. It never prints, logs or puts a key on a command line: a value
   reaches a subprocess on stdin or in a file, and a message names a key, a store or a line number, never a value.
   Released as GitHub tags and releases only (the PyPI name belongs to another project); consumers run it with
   `uvx --from git+https://github.com/maxhoheiser/keyrotator@vX.Y.Z keyrotator` or pin the tag in uv.
   Package manager uv, build hatchling + hatch-vcs, ruff plus mypy strict, pytest. Pydantic only at a boundary, once
   there is configuration to read. No asyncio and no thread pools unless the design decides otherwise.
-  Read before planning or implementing: AGENTS.md; docs/ARCHITECTURE.md, docs/TESTING.md and docs/VENDOR-FACTS.md
-  (the plan adds them); the board in the Linear planning document (AGENTS.md "Linear"); openspec/specs/ (what the
+  Read before planning or implementing: AGENTS.md; docs/ARCHITECTURE.md (decisions D1-D10, open questions
+  OQ-1..OQ-7: binding), docs/TESTING.md and docs/VENDOR-FACTS.md; the board in the Linear planning document (AGENTS.md "Linear"); openspec/specs/ (what the
   package guarantees today). Every fact about an external API (GitHub, OpenRouter, a provider, the macOS keychain)
   is an entry of docs/VENDOR-FACTS.md with the URL of its source; a shape no source states is an open question,
   never a guess. A library's API shape is checked with context7 or its source.
